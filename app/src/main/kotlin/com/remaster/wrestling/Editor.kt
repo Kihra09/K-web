@@ -141,6 +141,8 @@ class Editor(private val db: Db, private val ui: Ui, private val r3: Renderer3D)
         d.power = (d.power + 0.1f * stepper("Power", f2(d.power), i++)).coerceIn(0.1f, 5f)
         d.height = (d.height + 0.05f * stepper("Height", f2(d.height), i++)).coerceIn(0.6f, 2.5f)
         d.build = (d.build + 0.05f * stepper("Build", f2(d.build), i++)).coerceIn(0.6f, 2.5f)
+        d.reversal = (d.reversal + 0.05f * stepper("Reversal", f2(d.reversal), i++)).coerceIn(0f, 0.9f)
+        d.stamina = (d.stamina + 10 * stepper("Stamina", f0(d.stamina), i++)).coerceIn(40f, 400f)
         d.skin = cyc("Skin", d.skin, i++)
         d.hair = cyc("Hair", d.hair, i++)
         d.top = cyc("Top", d.top, i++)
@@ -161,6 +163,9 @@ class Editor(private val db: Db, private val ui: Ui, private val r3: Renderer3D)
         m.damage = (m.damage + stepper("Damage", f0(m.damage), i++)).coerceIn(0f, 300f)
         m.range = (m.range + 2 * stepper("Range", f0(m.range), i++)).coerceIn(8f, 150f)
         m.knock = (m.knock + 10 * stepper("Knockback", f0(m.knock), i++)).coerceIn(0f, 900f)
+        m.type = (m.type + stepper("Type", MOVE_TYPES[m.type], i++)).coerceIn(0, 3)
+        if (toggle("Finisher", m.finisher, i++)) m.finisher = !m.finisher
+        m.cost = (m.cost + stepper("Stamina cost", f0(m.cost), i++)).coerceIn(0f, 100f)
         return i
     }
 

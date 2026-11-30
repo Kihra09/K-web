@@ -1,6 +1,12 @@
 [
- {"name":"Brawler","hp":100,"speed":70,"power":1.0,"skin":"f1c9a0","hair":"5c3a21","top":"d9534f","bottom":"222222","height":1.0,"build":1.0,"moves":["jab","kick","clothesline"]},
- {"name":"Powerhouse","hp":160,"speed":48,"power":1.4,"skin":"c68642","hair":"111111","top":"5b3f8c","bottom":"111111","height":1.2,"build":1.35,"moves":["clothesline","slam"]},
- {"name":"Speedster","hp":75,"speed":105,"power":0.8,"skin":"ffdbac","hair":"f1c40f","top":"f0ad4e","bottom":"2c3e50","height":0.9,"build":0.85,"moves":["jab","kick"]},
- {"name":"Technician","hp":110,"speed":66,"power":1.1,"skin":"8d5524","hair":"111111","top":"3b8bd9","bottom":"333333","height":1.05,"build":1.0,"moves":["jab","kick","slam"]}
+ {"name":"Brawler","hp":100,"speed":70,"power":1.0,"skin":"f1c9a0","hair":"5c3a21","top":"d9534f","bottom":"222222","height":1.0,"build":1.0,"reversal":0.25,"stamina":100,"moves":["jab","kick","stomp","clothesline","slam","superkick"]},
+ {"name":"Powerhouse","hp":160,"speed":48,"power":1.4,"skin":"c68642","hair":"111111","top":"5b3f8c","bottom":"111111","height":1.2,"build":1.35,"reversal":0.18,"stamina":90,"moves":["jab","stomp","clothesline","charge","slam","suplex","powerbomb"]},
+ {"name":"Speedster","hp":75,"speed":105,"power":0.8,"skin":"ffdbac","hair":"f1c40f","top":"f0ad4e","bottom":"2c3e50","height":0.9,"build":0.85,"reversal":0.35,"stamina":130,"moves":["jab","kick","stomp","charge","sleeper","superkick"]},
+ {"name":"Technician","hp":110,"speed":66,"power":1.1,"skin":"8d5524","hair":"111111","top":"3b8bd9","bottom":"333333","height":1.05,"build":1.0,"reversal":0.4,"stamina":110,"moves":["jab","kick","stomp","slam","suplex","armbar","sleeper","powerbomb"]},
+ {"name":"Rex Hammer","hp":130,"speed":58,"power":1.25,"skin":"e0ac69","hair":"6b4423","top":"c0392b","bottom":"111111","height":1.1,"build":1.2,"reversal":0.2,"stamina":100,"moves":["jab","kick","stomp","clothesline","charge","slam","powerbomb"]},
+ {"name":"Luna Strike","hp":85,"speed":95,"power":0.9,"skin":"ffdbac","hair":"e83e8c","top":"8e44ad","bottom":"16a085","height":0.95,"build":0.85,"reversal":0.3,"stamina":125,"moves":["jab","kick","stomp","charge","armbar","superkick"]},
+ {"name":"Big Tuna","hp":180,"speed":42,"power":1.5,"skin":"f1c9a0","hair":"7f8c8d","top":"1abc9c","bottom":"2c3e50","height":1.25,"build":1.55,"reversal":0.12,"stamina":80,"moves":["jab","stomp","clothesline","slam","suplex","powerbomb"]},
+ {"name":"Ghost","hp":95,"speed":80,"power":1.0,"skin":"ffdbac","hair":"ffffff","top":"2c3e50","bottom":"111111","height":1.1,"build":0.9,"reversal":0.45,"stamina":115,"moves":["jab","kick","stomp","slam","sleeper","armbar","superkick"]},
+ {"name":"Viktor Crane","hp":115,"speed":64,"power":1.15,"skin":"e0ac69","hair":"111111","top":"7f8c8d","bottom":"c0392b","height":1.15,"build":1.1,"reversal":0.3,"stamina":105,"moves":["jab","kick","stomp","clothesline","suplex","armbar","powerbomb"]},
+ {"name":"Kiko","hp":70,"speed":110,"power":0.75,"skin":"c68642","hair":"f0ad4e","top":"5cb85c","bottom":"333333","height":0.85,"build":0.8,"reversal":0.38,"stamina":135,"moves":["jab","kick","stomp","charge","sleeper","superkick"]}
 ]

@@ -35,6 +35,7 @@ class Renderer3D {
     private var fboRegion: TextureRegion? = null
     private val shader = ShaderProgram(VS, FS).also { require(it.isCompiled) { it.log } }
     private val X = FloatArray(8); private val Y = FloatArray(8); private val Z = FloatArray(8)
+    private val refDef = WDef("Ref", 1f, 1f, 1f, 0xf1c9a0, 0x111111, 0xffffff, 0x111111, 1f, 1f, mutableListOf())
 
     init {
         val idx = ShortArray(CH * 216); var k = 0
@@ -70,9 +71,13 @@ class Renderer3D {
         ring!!.render(shader, GL20.GL_TRIANGLES)
         vi = 0; cnt = 0
         for (i in 0 until world.n) {
+            val s = world.st[i]
+            if (s == St.OUT && world.royal) continue
             val amp = min(1f, (abs(world.vx[i]) + abs(world.vy[i])) / 60f)
-            emitChar(db.wrestlers[world.def[i]], world.x[i], world.y[i], world.yaw[i], world.phase[i], amp, world.st[i])
+            val mt = if (s == St.WINDUP || s == St.ACTIVE || s == St.RECOVER || s == St.SUB) db.moves[world.mv[i]].type else -1
+            emitChar(db.wrestlers[world.def[i]], world.x[i], world.y[i], world.yaw[i], world.phase[i], amp, s, mt)
         }
+        if (world.refActive) emitChar(refDef, world.refX, world.refZ, world.refYaw, world.refPhase, 0.5f, St.IDLE, -1)
         flush()
         Gdx.gl.glDisable(GL20.GL_DEPTH_TEST)
         if (lowRes) {
@@ -96,7 +101,7 @@ class Renderer3D {
         Gdx.gl.glEnable(GL20.GL_DEPTH_TEST)
         shader.bind(); shader.setUniformMatrix("u_projTrans", pcam.combined); shader.setUniformf("u_snap", 0f, 0f)
         vi = 0; cnt = 0
-        emitChar(d, 0f, 0f, t, t * 6f, 0.7f, St.IDLE)
+        emitChar(d, 0f, 0f, t, t * 6f, 0.7f, St.IDLE, -1)
         flush()
         Gdx.gl.glDisable(GL20.GL_DEPTH_TEST)
         Gdx.gl.glViewport(0, 0, sw, sh)
@@ -118,18 +123,19 @@ class Renderer3D {
         vi = 0; cnt = 0
     }
 
-    private fun emitChar(d: WDef, px: Float, pz: Float, yaw: Float, phase: Float, amp: Float, st: Int) {
+    private fun emitChar(d: WDef, px: Float, pz: Float, yaw: Float, phase: Float, amp: Float, st: Int, mt: Int) {
         if (cnt == CH) flush()
         val hs = d.height; val ws = d.build
         val sy = MathUtils.sin(yaw); val cyw = MathUtils.cos(yaw)
         val walk = MathUtils.sin(phase) * amp
         var lean = 0f; var lift = 0f
-        if (st == St.KO) { lean = 1.45f; lift = 2.8f * ws } else if (st == St.STUN) lean = 0.3f
+        if (st == St.KO || st == St.OUT || st == St.DOWN || st == St.SUBV) { lean = 1.45f; lift = 2.8f * ws } else if (st == St.STUN || st == St.GRABBED) lean = 0.3f else if (st == St.PIN || st == St.SUB) lean = 0.5f
         val sl = MathUtils.sin(lean); val cl = MathUtils.cos(lean)
         for (p in 0 until 6) {
             var a = 0f
             when (p) { 4 -> a = walk * 0.9f; 5 -> a = -walk * 0.9f; 2 -> a = -walk * 0.7f; 3 -> a = walk * 0.7f }
             if (p == 3) when (st) { St.WINDUP -> a = -1.0f; St.ACTIVE -> a = 1.5f; St.RECOVER -> a = 0.6f }
+            if ((p == 2 || p == 3) && (st == St.PIN || st == St.SUB || mt == 1 || mt == 2)) a = 1.4f
             val ca = MathUtils.cos(a); val sa = MathUtils.sin(a)
             val q = P[p]
             for (c in 0..7) {

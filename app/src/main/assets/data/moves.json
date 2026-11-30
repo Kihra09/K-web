@@ -1,6 +1,13 @@
 [
- {"id":"jab","startup":5,"active":3,"recovery":9,"damage":4,"range":26,"knock":60},
- {"id":"kick","startup":8,"active":3,"recovery":13,"damage":7,"range":32,"knock":110},
- {"id":"clothesline","startup":12,"active":4,"recovery":18,"damage":11,"range":38,"knock":190},
- {"id":"slam","startup":18,"active":3,"recovery":26,"damage":18,"range":30,"knock":260}
+ {"id":"jab","type":0,"startup":5,"active":3,"recovery":9,"damage":4,"range":26,"knock":60,"cost":2},
+ {"id":"kick","type":0,"startup":8,"active":3,"recovery":13,"damage":7,"range":32,"knock":110,"cost":4},
+ {"id":"stomp","type":0,"startup":6,"active":3,"recovery":10,"damage":5,"range":26,"knock":20,"cost":3},
+ {"id":"clothesline","type":0,"startup":12,"active":4,"recovery":18,"damage":11,"range":38,"knock":190,"cost":6},
+ {"id":"charge","type":3,"startup":16,"active":4,"recovery":22,"damage":10,"range":38,"knock":200,"cost":8},
+ {"id":"slam","type":1,"startup":18,"active":3,"recovery":26,"damage":18,"range":30,"knock":260,"cost":10},
+ {"id":"suplex","type":1,"startup":22,"active":3,"recovery":28,"damage":22,"range":30,"knock":300,"cost":12},
+ {"id":"armbar","type":2,"startup":20,"active":3,"recovery":20,"damage":14,"range":30,"knock":0,"cost":10},
+ {"id":"sleeper","type":2,"startup":20,"active":3,"recovery":20,"damage":12,"range":30,"knock":0,"cost":8},
+ {"id":"powerbomb","type":1,"finisher":true,"startup":26,"active":3,"recovery":34,"damage":38,"range":30,"knock":420,"cost":0},
+ {"id":"superkick","type":0,"finisher":true,"startup":10,"active":4,"recovery":20,"damage":30,"range":34,"knock":380,"cost":0}
 ]
