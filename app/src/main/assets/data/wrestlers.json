@@ -1,0 +1,6 @@
+[
+ {"name":"Brawler","hp":100,"speed":70,"power":1.0,"skin":"f1c9a0","hair":"5c3a21","top":"d9534f","bottom":"222222","height":1.0,"build":1.0,"moves":["jab","kick","clothesline"]},
+ {"name":"Powerhouse","hp":160,"speed":48,"power":1.4,"skin":"c68642","hair":"111111","top":"5b3f8c","bottom":"111111","height":1.2,"build":1.35,"moves":["clothesline","slam"]},
+ {"name":"Speedster","hp":75,"speed":105,"power":0.8,"skin":"ffdbac","hair":"f1c40f","top":"f0ad4e","bottom":"2c3e50","height":0.9,"build":0.85,"moves":["jab","kick"]},
+ {"name":"Technician","hp":110,"speed":66,"power":1.1,"skin":"8d5524","hair":"111111","top":"3b8bd9","bottom":"333333","height":1.05,"build":1.0,"moves":["jab","kick","slam"]}
+]

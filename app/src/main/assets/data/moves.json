@@ -1,0 +1,6 @@
+[
+ {"id":"jab","startup":5,"active":3,"recovery":9,"damage":4,"range":26,"knock":60},
+ {"id":"kick","startup":8,"active":3,"recovery":13,"damage":7,"range":32,"knock":110},
+ {"id":"clothesline","startup":12,"active":4,"recovery":18,"damage":11,"range":38,"knock":190},
+ {"id":"slam","startup":18,"active":3,"recovery":26,"damage":18,"range":30,"knock":260}
+]
