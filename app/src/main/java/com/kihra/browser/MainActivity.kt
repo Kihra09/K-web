@@ -78,6 +78,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var starBtn: Button
     private lateinit var barTexts: List<TextView>
     private lateinit var findBar: LinearLayout
+    private lateinit var startDial: LinearLayout
     private lateinit var findField: EditText
     private var androidPermCb: PermissionDelegate.Callback? = null
     private val androidPerm = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
@@ -131,6 +132,7 @@ class MainActivity : AppCompatActivity() {
         topSlot = findViewById(R.id.topSlot)
         bottomSlot = findViewById(R.id.bottomSlot)
         findBar = findViewById(R.id.findBar)
+        startDial = findViewById(R.id.startDial)
         findField = findViewById(R.id.findField)
         findViewById<Button>(R.id.findNext).setOnClickListener { findIn(0) }
         findViewById<Button>(R.id.findPrev).setOnClickListener { findIn(1) }
@@ -211,6 +213,7 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         placeBar()
         applyTheme(true)
+        refreshDial()
     }
 
     override fun onPause() {
@@ -299,6 +302,7 @@ class MainActivity : AppCompatActivity() {
         if (db.isBookmarked(t.url)) { db.remove("bookmarks", t.url); toast("Bookmark removed") }
         else { db.addBookmark(t.url, t.label()); toast("Bookmarked") }
         refreshUi()
+        refreshDial()
     }
 
     // ---------- session delegates ----------
@@ -675,6 +679,7 @@ class MainActivity : AppCompatActivity() {
         tabsBtn.text = tabs.size.toString()
         startPage.visibility = if (t.url.isEmpty()) View.VISIBLE else View.GONE
         startLabel.text = if (t.private) "Private tab" else "K-web"
+        startDial.visibility = if (t.private) View.GONE else View.VISIBLE
         refreshUrlText()
         backBtn.alpha = if (t.canBack) 1f else 0.35f
         fwdBtn.alpha = if (t.canFwd) 1f else 0.35f
@@ -683,6 +688,33 @@ class MainActivity : AppCompatActivity() {
         progress.visibility = if (t.loading) View.VISIBLE else View.GONE
         progress.progress = t.progress
         applyTheme(false)
+    }
+
+    private fun refreshDial() {
+        startDial.removeAllViews()
+        val txt = p.getInt("c_text", Cfg.D_TEXT)
+        val acc = p.getInt("c_accent", Cfg.D_ACC)
+        for ((url, title) in db.list("bookmarks").take(5)) {
+            val name = title.ifEmpty { url }.replace(Regex("^https?://(www\\.)?"), "")
+            val tile = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                setPadding(4, 8, 4, 8)
+                setOnClickListener { openUrl(url) }
+            }
+            tile.addView(TextView(this).apply {
+                text = name.firstOrNull()?.uppercase() ?: "?"
+                gravity = Gravity.CENTER; textSize = 20f; setTextColor(txt)
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(alpha(acc, 200)) }
+                layoutParams = LinearLayout.LayoutParams(120, 120)
+            })
+            tile.addView(TextView(this).apply {
+                text = name; textSize = 11f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+                gravity = Gravity.CENTER; setTextColor(txt); setPadding(0, 8, 0, 0)
+            })
+            startDial.addView(tile)
+        }
     }
 
     private fun alpha(c: Int, a: Int) = Color.argb(a, Color.red(c), Color.green(c), Color.blue(c))

@@ -32,6 +32,10 @@
                     android:singleLine="true" android:inputType="textUri"
                     android:imeOptions="actionGo"
                     android:paddingStart="20dp" android:paddingEnd="20dp" />
+                <LinearLayout android:id="@+id/startDial"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="28dp" android:orientation="horizontal"
+                    android:weightSum="5" />
             </LinearLayout>
         </FrameLayout>
 

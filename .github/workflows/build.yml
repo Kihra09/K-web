@@ -8,6 +8,8 @@ on:
         description: "GeckoView version (blank = latest release)"
         required: false
         default: ""
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,8 +23,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
+
+      - name: Pixel QA (static checks)
+        continue-on-error: true
+        shell: bash
+        run: python3 tools/qa.py 2>&1 | tee /tmp/qa.txt
+
       - name: Resolve GeckoView version
         id: gv
+        shell: bash
         run: |
           V="${{ github.event.inputs.gecko_version }}"
           if [ -z "$V" ]; then
@@ -30,21 +39,68 @@ jobs:
             V=$(echo "$M" | grep -oP '(?<=<release>)[^<]+' || true)
             if [ -z "$V" ]; then V=$(echo "$M" | grep -oP '(?<=<version>)[^<]+' | sort -V | tail -1); fi
           fi
-          echo "GeckoView: $V"
+          echo "GeckoView: $V" | tee /tmp/gv.txt
           echo "v=$V" >> "$GITHUB_OUTPUT"
+
       - name: Bundle uBlock Origin (ad blocker)
         continue-on-error: true
+        shell: bash
         run: |
           mkdir -p app/src/main/assets/ublock
           curl -fsSL -o /tmp/ubo.xpi "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi"
           unzip -q -o /tmp/ubo.xpi -d app/src/main/assets/ublock
-          ls app/src/main/assets/ublock | head -5
+          echo "uBlock bundled: $(ls app/src/main/assets/ublock | wc -l) entries" | tee /tmp/ubo.txt
+
       - name: Ensure signing key
+        shell: bash
         run: |
           [ -f app/kihra.jks ] || keytool -genkeypair -keystore app/kihra.jks -storepass kihra123 -keypass kihra123 -alias kihra -keyalg RSA -keysize 2048 -validity 36500 -dname "CN=K-web"
+
       - name: Build
-        run: gradle :app:assembleRelease -PgeckoVersion=${{ steps.gv.outputs.v }} --no-daemon --stacktrace
+        shell: bash
+        run: gradle :app:assembleRelease -PgeckoVersion=${{ steps.gv.outputs.v }} --no-daemon --stacktrace 2>&1 | tee /tmp/gradle.txt
+
+      - name: Glitch - write build log
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "=== K-web build log ==="
+            echo "run #$GITHUB_RUN_NUMBER  commit ${GITHUB_SHA::7}  $(date -u '+%F %T') UTC"
+            echo "result: ${{ job.status }}"
+            echo "--- GeckoView ---";  cat /tmp/gv.txt 2>/dev/null || echo "not resolved"
+            echo "--- uBlock ---";     cat /tmp/ubo.txt 2>/dev/null || echo "not bundled"
+            echo "--- Pixel QA ---";   tail -25 /tmp/qa.txt 2>/dev/null || echo "no output"
+            echo "--- ERRORS ---"
+            grep -nE "^e: |error:|FAILURE:|What went wrong|Could not (resolve|find|get)|Caused by|Unresolved reference|Execution failed" /tmp/gradle.txt 2>/dev/null | head -40 || true
+            echo "--- LAST 40 LINES ---"
+            tail -40 /tmp/gradle.txt 2>/dev/null || echo "gradle never ran"
+          } > build-log.txt
+          cat build-log.txt >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Glitch - publish log to build-log branch
+        if: always()
+        shell: bash
+        run: |
+          git config user.name "K-web crew"
+          git config user.email "crew@users.noreply.github.com"
+          git checkout --orphan build-log
+          git rm -rf --cached . > /dev/null 2>&1 || true
+          git add build-log.txt
+          git commit -qm "build log #$GITHUB_RUN_NUMBER"
+          git push -f origin build-log
+
       - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: K-web-logs
+          path: |
+            build-log.txt
+            /tmp/gradle.txt
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v4
+        if: success()
         with:
           name: K-web-arm64
           path: app/build/outputs/apk/release/*.apk
