@@ -1,0 +1,14 @@
+package com.kihra.browser
+
+import org.mozilla.geckoview.GeckoSession
+
+class Tab(val session: GeckoSession, val private: Boolean) {
+    var url = ""
+    var title = ""
+    var progress = 0
+    var loading = false
+    var canBack = false
+    var canFwd = false
+    var desktop = false
+    fun label(): String = title.ifEmpty { url.ifEmpty { "New tab" } }
+}

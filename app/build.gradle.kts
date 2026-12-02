@@ -1,51 +1,58 @@
-plugins { id("com.android.application"); kotlin("android") }
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
 
-val gdx = "1.12.1"
-val natives by configurations.creating
+// Passed by the workflow: -PgeckoVersion=<latest release from maven.mozilla.org>
+val geckoVersion: String = (project.findProperty("geckoVersion") as String?)
+    ?: error("Pass -PgeckoVersion=<version>. See README.")
+
+base { archivesName.set("K-web") }
 
 android {
-    namespace = "com.remaster.wrestling"
-    compileSdk = 34
+    namespace = "com.kihra.browser"
+    compileSdk = 35
+
     defaultConfig {
-        applicationId = "com.remaster.wrestling"
-        minSdk = 24; targetSdk = 34
-        versionCode = 1; versionName = "0.1.0"
+        applicationId = "com.kweb.browser"
+        minSdk = 29
+        targetSdk = 34
+        versionCode = 1
+        versionName = "1.0.0"
+        ndk { abiFilters += "arm64-v8a" }
     }
+
     signingConfigs {
-        create("release") {
-            System.getenv("KEYSTORE_FILE")?.let {
-                storeFile = file(it)
-                storePassword = System.getenv("KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("KEY_ALIAS")
-                keyPassword = System.getenv("KEY_PASSWORD")
-            }
+        create("fixed") {
+            storeFile = file("kihra.jks")
+            storePassword = "kihra123"
+            keyAlias = "kihra"
+            keyPassword = "kihra123"
         }
     }
+
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName(if (System.getenv("KEYSTORE_FILE") != null) "release" else "debug")
+            signingConfig = signingConfigs.getByName("fixed")
         }
+        debug { signingConfig = signingConfigs.getByName("fixed") }
     }
-    compileOptions { sourceCompatibility = JavaVersion.VERSION_1_8; targetCompatibility = JavaVersion.VERSION_1_8 }
-    kotlinOptions { jvmTarget = "1.8" }
-    sourceSets["main"].jniLibs.srcDirs("libs")
+
+    // Default pattern drops dirs starting with "_" (breaks uBlock's _locales). Keep them.
+    androidResources {
+        ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~"
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
 }
 
 dependencies {
-    implementation("com.badlogicgames.gdx:gdx:$gdx")
-    implementation("com.badlogicgames.gdx:gdx-backend-android:$gdx")
-    for (abi in listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64"))
-        natives("com.badlogicgames.gdx:gdx-platform:$gdx:natives-$abi")
+    implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("org.mozilla.geckoview:geckoview-arm64-v8a:$geckoVersion")
 }
-
-tasks.register("copyAndroidNatives") {
-    doFirst {
-        natives.files.forEach { jar ->
-            val abi = jar.name.substringAfter("natives-").removeSuffix(".jar")
-            val out = file("libs/$abi").also { it.mkdirs() }
-            copy { from(zipTree(jar)); into(out); include("*.so") }
-        }
-    }
-}
-tasks.whenTaskAdded { if (name.contains("merge") && name.contains("JniLibFolders")) dependsOn("copyAndroidNatives") }
