@@ -29,6 +29,10 @@ class SettingsActivity : AppCompatActivity() {
         if (uri != null) saveBg(uri)
     }
 
+    private val importPicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) importBookmarks(uri)
+    }
+
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         p = Cfg.prefs(this)
@@ -88,6 +92,7 @@ class SettingsActivity : AppCompatActivity() {
             startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
         }
         btn("Export bookmarks to Downloads") { exportBookmarks() }
+        btn("Import bookmarks (text file)") { importPicker.launch("text/plain") }
 
         header("THEME")
         btn("Toolbar color") { pickColor("c_bar", Cfg.D_BAR, "Toolbar color") }
@@ -106,6 +111,21 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
+
+    private fun importBookmarks(uri: Uri) {
+        try {
+            val text = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
+            val db = Db(this)
+            var n = 0
+            for (block in text.split(Regex("\\n\\s*\\n"))) {
+                val lines = block.lines().map { it.trim() }.filter { it.isNotEmpty() }
+                val url = lines.lastOrNull { it.startsWith("http") } ?: continue
+                db.addBookmark(url, lines.first())
+                n++
+            }
+            toast("Imported $n bookmarks")
+        } catch (e: Exception) { toast("Import failed") }
+    }
 
     private fun exportBookmarks() {
         val rows = Db(this).list("bookmarks")

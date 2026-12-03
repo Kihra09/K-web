@@ -1,5 +1,9 @@
 # K-web changelog (Tempo)
 
+## update8 - v1.7.0
+- Glitch: build reached the Kotlin compiler. Log showed Kotlin 2.1.0 can't read stdlib 2.4.21 (pulled in by GeckoView/androidx) -> Kotlin plugin now 2.4.21, kotlinOptions replaced by compilerOptions
+- Vex: long-press the tab counter for a new private tab; import bookmarks from a text file; share text/links to K-web from other apps
+
 ## update7 - v1.6.0
 - Glitch: ROOT CAUSE of failed build found in the log: GeckoView 161 + androidx.core 1.19 declare compileSdk 37 / AGP 9.1 in AAR metadata; that check is now skipped
 - Glitch: SDK licenses fixed, step list in log fixed (actions: read)

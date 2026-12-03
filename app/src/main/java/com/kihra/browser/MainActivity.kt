@@ -165,6 +165,7 @@ class MainActivity : AppCompatActivity() {
         newTabBtn.setOnClickListener { newHomeTab() }
         starBtn.setOnClickListener { toggleBookmark() }
         tabsBtn.setOnClickListener { showTabs() }
+        tabsBtn.setOnLongClickListener { newTab(true); true }
         menuBtn.setOnClickListener { showMenu(it) }
 
         rt = GeckoHolder.get(this, p.getBoolean("adblock", true))
@@ -189,7 +190,7 @@ class MainActivity : AppCompatActivity() {
             notifPerm.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         }
 
-        val start = intent?.dataString
+        val start = intentTarget(intent)
         if (start != null) {
             newTab(false, start)
         } else {
@@ -207,7 +208,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        intent.dataString?.let { newTab(false, it) }
+        intentTarget(intent)?.let { newTab(false, it) }
     }
 
     override fun onResume() {
@@ -245,6 +246,13 @@ class MainActivity : AppCompatActivity() {
         select(t)
         if (!popup && !url.isNullOrEmpty()) load(t, url)
         return t
+    }
+
+    private fun intentTarget(i: Intent?): String? {
+        if (i == null) return null
+        i.dataString?.let { return it }
+        if (i.action == Intent.ACTION_SEND) return i.getStringExtra(Intent.EXTRA_TEXT)?.let { Cfg.resolve(p, it) }
+        return null
     }
 
     private fun newHomeTab(private: Boolean = false) {

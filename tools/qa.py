@@ -34,6 +34,11 @@ for a in re.findall(r'android:name="\.(\w+)"', manifest):
         problems.append(f"manifest activity .{a} has no .kt file")
 
 checks += 1
+gradle = (root / "app/build.gradle.kts").read_text(encoding="utf-8")
+if "kotlinOptions" in gradle:
+    problems.append("app/build.gradle.kts uses removed kotlinOptions DSL")
+
+checks += 1
 if not (root / "app/kihra.jks").exists():
     problems.append("app/kihra.jks missing (CI will generate a new key)")
 
