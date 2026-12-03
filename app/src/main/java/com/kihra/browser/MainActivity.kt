@@ -17,7 +17,16 @@ import android.content.ContentValues
 import android.provider.MediaStore
 import android.text.Editable
 import android.text.TextWatcher
+import android.app.role.RoleManager
+import android.graphics.Bitmap
+import android.graphics.Shader
+import android.graphics.drawable.BitmapDrawable
 import android.os.Build
+import android.view.GestureDetector
+import android.view.MotionEvent
+import androidx.core.content.ContextCompat
+import java.util.Calendar
+import org.mozilla.geckoview.ContentBlocking
 import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
@@ -86,6 +95,17 @@ class MainActivity : AppCompatActivity() {
     private lateinit var startTitle: TextView
     private lateinit var startCtl: TextView
     private lateinit var startTag: TextView
+    private lateinit var pullFrame: PullFrame
+    private lateinit var pullHint: TextView
+    private lateinit var tint: View
+    private lateinit var scan: View
+    private lateinit var mascotBox: LinearLayout
+    private lateinit var mascotImg: ImageView
+    private lateinit var mascotText: TextView
+    private lateinit var sfx: Sfx
+    private var blocked = 0
+    private val hideMascot = Runnable { mascotBox.visibility = View.GONE }
+    private val roleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
     private lateinit var findField: EditText
     private var androidPermCb: PermissionDelegate.Callback? = null
     private val androidPerm = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
@@ -146,6 +166,26 @@ class MainActivity : AppCompatActivity() {
         startTitle = findViewById(R.id.startTitle)
         startCtl = findViewById(R.id.startCtl)
         startTag = findViewById(R.id.startTag)
+        pullFrame = findViewById(R.id.content)
+        pullHint = findViewById(R.id.pullHint)
+        tint = findViewById(R.id.tint)
+        scan = findViewById(R.id.scan)
+        mascotBox = findViewById(R.id.mascotBox)
+        mascotImg = findViewById(R.id.mascotImg)
+        mascotText = findViewById(R.id.mascotText)
+        sfx = Sfx(this)
+        blocked = p.getInt("blocked", 0)
+        scan.background = scanDrawable()
+        pullHint.background = pixelBox(0xF2FFFFFF.toInt(), 0xFF4B2BC4.toInt(), 2)
+        pullHint.setTextColor(0xFF4B2BC4.toInt())
+        mascotBox.setOnClickListener { mascotBox.visibility = View.GONE }
+        pullFrame.canPull = { cur?.let { it.scrollY <= 0 && it.url.isNotEmpty() } == true && !fullscreen }
+        pullFrame.onPull = { f ->
+            pullHint.visibility = if (f > 0f) View.VISIBLE else View.GONE
+            pullHint.alpha = f.coerceAtMost(1f)
+            pullHint.translationY = f.coerceAtMost(1f) * px(44) - px(30)
+        }
+        pullFrame.onRefresh = { cur?.session?.reload(); sfx.pop() }
         findField = findViewById(R.id.findField)
         findViewById<Button>(R.id.findNext).setOnClickListener { findIn(0) }
         findViewById<Button>(R.id.findPrev).setOnClickListener { findIn(1) }
@@ -178,6 +218,7 @@ class MainActivity : AppCompatActivity() {
         starBtn.setOnClickListener { toggleBookmark() }
         tabsBtn.setOnClickListener { showTabs() }
         tabsBtn.setOnLongClickListener { newTab(true); true }
+        setupSwipe()
         menuBtn.setOnClickListener { showMenu(it) }
 
         rt = GeckoHolder.get(this, p.getBoolean("adblock", true))
@@ -216,6 +257,7 @@ class MainActivity : AppCompatActivity() {
                 tabs.getOrNull(p.getInt("tab_idx", 0))?.let { select(it) }
             }
         }
+        startupExtras()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -231,10 +273,19 @@ class MainActivity : AppCompatActivity() {
         refreshUrlText()
         if (p.getBoolean("keep_on", false)) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        sfx.enabled = p.getBoolean("sfx", false)
+        scan.visibility = if (p.getBoolean("scanlines", false)) View.VISIBLE else View.GONE
+        applyTint()
+        val sig = listOf("c_bar", "c_text", "c_accent", "c_bg").joinToString(",") { p.getInt(it, 0).toString() } +
+            File(filesDir, "theme_bg").lastModified()
+        val last = p.getString("theme_sig", null)
+        if (last != null && last != sig) mascotSay(Mood.SPARKLE, "Ooh, new look! So cute \u2661")
+        p.edit().putString("theme_sig", sig).apply()
     }
 
     override fun onDestroy() {
         if (isFinishing && p.getBoolean("clear_exit", false)) db.clear("history")
+        sfx.release()
         super.onDestroy()
     }
 
@@ -243,7 +294,7 @@ class MainActivity : AppCompatActivity() {
         val pub = tabs.filter { !it.private }
         val arr = JSONArray()
         pub.forEach { arr.put(it.url) }
-        p.edit().putString("tabs", arr.toString()).putInt("tab_idx", pub.indexOf(cur).coerceAtLeast(0)).apply()
+        p.edit().putString("tabs", arr.toString()).putInt("tab_idx", pub.indexOf(cur).coerceAtLeast(0)).putInt("blocked", blocked).apply()
     }
 
     // ---------- tabs ----------
@@ -255,6 +306,8 @@ class MainActivity : AppCompatActivity() {
         attach(t)
         if (!popup) s.open(rt)
         tabs.add(t)
+        if (tabs.size == 6) mascotSay(Mood.PARTY, "So many tabs!! \u2661")
+        sfx.blip()
         select(t)
         if (!popup && !url.isNullOrEmpty()) load(t, url)
         return t
@@ -292,6 +345,7 @@ class MainActivity : AppCompatActivity() {
         if (tabs.isEmpty()) newTab(false)
         else if (cur === t) select(tabs[minOf(idx, tabs.size - 1)])
         t.session.close()
+        sfx.pop()
         refreshUi()
     }
 
@@ -335,7 +389,7 @@ class MainActivity : AppCompatActivity() {
         val t = cur ?: return
         if (t.url.isEmpty()) return
         if (db.isBookmarked(t.url)) { db.remove("bookmarks", t.url); toast("Bookmark removed") }
-        else { db.addBookmark(t.url, t.label()); toast("Bookmarked") }
+        else { db.addBookmark(t.url, t.label()); toast("Pinned to speed dial \u2661"); sfx.chime() }
         refreshUi()
         refreshDial()
     }
@@ -412,6 +466,20 @@ class MainActivity : AppCompatActivity() {
             }
             override fun onCrash(session: GeckoSession) = recover(t)
             override fun onKill(session: GeckoSession) = recover(t)
+        }
+
+        s.scrollDelegate = object : GeckoSession.ScrollDelegate {
+            override fun onScrollChanged(session: GeckoSession, scrollX: Int, scrollY: Int) { t.scrollY = scrollY }
+        }
+
+        s.contentBlockingDelegate = object : ContentBlocking.Delegate {
+            override fun onContentBlocked(session: GeckoSession, event: ContentBlocking.BlockEvent) {
+                if (!event.isBlocking) return
+                blocked++
+                if (blocked == 10 || blocked == 50 || blocked % 100 == 0) {
+                    mascotSay(Mood.SHIELD, "Blocked $blocked trackers! \u2661")
+                }
+            }
         }
 
         attachPermissions(s)
@@ -667,7 +735,7 @@ class MainActivity : AppCompatActivity() {
         m.menu.add(0, 1, 0, "New tab")
         m.menu.add(0, 2, 0, "New private tab")
         val bm = t != null && t.url.isNotEmpty() && db.isBookmarked(t.url)
-        m.menu.add(0, 3, 0, if (bm) "Remove bookmark" else "Add bookmark")
+        m.menu.add(0, 3, 0, if (bm) "Unpin / remove bookmark" else "Pin to speed dial \u2661")
         m.menu.add(0, 4, 0, "Bookmarks")
         m.menu.add(0, 5, 0, "History")
         m.menu.add(0, 6, 0, "Downloads")
@@ -677,6 +745,8 @@ class MainActivity : AppCompatActivity() {
         m.menu.add(0, 11, 0, "Copy link")
         m.menu.add(0, 12, 0, "Paste & go")
         m.menu.add(0, 13, 0, "Reopen closed tab")
+        m.menu.add(0, 14, 0, "Night tint: " + arrayOf("off", "warm", "dark")[p.getInt("tint", 0)])
+        m.menu.add(0, 15, 0, "Make K-web default browser")
         m.menu.add(0, 9, 0, "Settings")
         m.setOnMenuItemClickListener {
             when (it.itemId) {
@@ -693,9 +763,12 @@ class MainActivity : AppCompatActivity() {
                 11 -> cur?.takeIf { c -> c.url.isNotEmpty() }?.let { c -> copy(c.url) }
                 12 -> pasteAndGo()
                 13 -> closed.removeLastOrNull()?.let { u -> newTab(false, u) } ?: toast("No closed tabs")
+                14 -> cycleTint()
+                15 -> askDefaultBrowser()
             }
             true
         }
+        sfx.blip()
         m.show()
     }
 
@@ -728,7 +801,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshUi() {
         val t = cur ?: return
-        tabsBtn.text = "[" + tabs.size + "]"
+        tabsBtn.text = (if (t.private) "\u263E" else "") + "[" + tabs.size + "]"
+        urlField.hint = if (t.private) "\u263E private tab - nothing is saved" else "Search or enter address"
         startPage.visibility = if (t.url.isEmpty()) View.VISIBLE else View.GONE
         startLabel.text = if (t.private) "Private tab \u263E" else "K-web \u2661"
         startDial.visibility = if (t.private) View.GONE else View.VISIBLE
@@ -740,6 +814,96 @@ class MainActivity : AppCompatActivity() {
         progress.visibility = if (t.loading) View.VISIBLE else View.GONE
         progress.progress = t.progress
         applyTheme(false)
+    }
+
+    // ---------- mascot, tint, scanlines, swipe, default browser ----------
+
+    private fun mascotSay(mood: Mood, text: String) {
+        if (!p.getBoolean("mascot", true)) return
+        val d = ContextCompat.getDrawable(this, mood.res)
+        (d as? BitmapDrawable)?.isFilterBitmap = false
+        mascotImg.setImageDrawable(d)
+        mascotText.text = text
+        mascotText.setTextColor(0xFF4B2BC4.toInt())
+        mascotText.background = pixelBox(0xF2FFFFFF.toInt(), 0xFF4B2BC4.toInt(), 2)
+        mascotBox.visibility = View.VISIBLE
+        handler.removeCallbacks(hideMascot)
+        handler.postDelayed(hideMascot, 4200)
+        sfx.chime()
+    }
+
+    private fun startupExtras() {
+        val cal = Calendar.getInstance()
+        val hour = cal.get(Calendar.HOUR_OF_DAY)
+        val today = cal.get(Calendar.DAY_OF_YEAR).toString()
+        handler.postDelayed({
+            if (hour in 0..4 && p.getString("sleepy_day", "") != today) {
+                p.edit().putString("sleepy_day", today).apply()
+                mascotSay(Mood.SLEEPY, "It's so late... sleepy browsing? \u2661")
+            } else if (!p.getBoolean("greeted", false)) {
+                p.edit().putBoolean("greeted", true).apply()
+                mascotSay(Mood.HAPPY, "Hi hi! I'm Kuu, your browsing buddy \u2661")
+            }
+        }, 1200)
+        if (!p.getBoolean("asked_default", false)) {
+            p.edit().putBoolean("asked_default", true).apply()
+            handler.postDelayed({
+                if (!isFinishing) {
+                    AlertDialog.Builder(this).setTitle("Make K-web your default browser? \u2661")
+                        .setMessage("Links from other apps will open in K-web.")
+                        .setPositiveButton("Yes please") { _, _ -> askDefaultBrowser() }
+                        .setNegativeButton("Later", null).show()
+                }
+            }, 2600)
+        }
+    }
+
+    private fun askDefaultBrowser() {
+        try {
+            val rm = getSystemService(RoleManager::class.java)
+            if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_BROWSER)) {
+                if (rm.isRoleHeld(RoleManager.ROLE_BROWSER)) { toast("K-web is already your default browser \u2661"); return }
+                roleLauncher.launch(rm.createRequestRoleIntent(RoleManager.ROLE_BROWSER))
+                return
+            }
+        } catch (e: Exception) { }
+        startActivity(Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+    }
+
+    private fun cycleTint() {
+        val n = (p.getInt("tint", 0) + 1) % 3
+        p.edit().putInt("tint", n).apply()
+        applyTint()
+        toast("Night tint: " + arrayOf("off", "warm", "dark")[n])
+    }
+
+    private fun applyTint() {
+        val mode = p.getInt("tint", 0)
+        tint.setBackgroundColor(if (mode == 1) 0x40FF8A00 else if (mode == 2) 0x80000000.toInt() else 0)
+        tint.visibility = if (mode == 0) View.GONE else View.VISIBLE
+    }
+
+    private fun scanDrawable(): BitmapDrawable {
+        val unit = px(3).coerceAtLeast(3)
+        val bmp = Bitmap.createBitmap(1, unit * 2, Bitmap.Config.ARGB_8888)
+        for (y in 0 until unit) bmp.setPixel(0, y, 0x22000000)
+        return BitmapDrawable(resources, bmp).apply { setTileModeXY(Shader.TileMode.REPEAT, Shader.TileMode.REPEAT) }
+    }
+
+    private fun setupSwipe() {
+        val det = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
+                if (e1 == null || tabs.size < 2) return false
+                val dx = e2.x - e1.x
+                if (Math.abs(dx) < px(60) || Math.abs(dx) < Math.abs(e2.y - e1.y) * 1.5f) return false
+                val i = tabs.indexOf(cur)
+                val n = if (dx < 0) (i + 1) % tabs.size else (i - 1 + tabs.size) % tabs.size
+                select(tabs[n])
+                sfx.blip()
+                return true
+            }
+        })
+        urlField.setOnTouchListener { _, ev -> det.onTouchEvent(ev) }
     }
 
     private fun refreshDial() {
@@ -754,6 +918,13 @@ class MainActivity : AppCompatActivity() {
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 setPadding(4, 8, 4, 8)
                 setOnClickListener { openUrl(url) }
+                setOnLongClickListener {
+                    AlertDialog.Builder(this@MainActivity).setTitle(name)
+                        .setMessage("Remove this tile from your speed dial?")
+                        .setPositiveButton("Remove") { _, _ -> db.remove("bookmarks", url); refreshDial() }
+                        .setNegativeButton("Keep", null).show()
+                    true
+                }
             }
             tile.addView(TextView(this).apply {
                 text = name.firstOrNull()?.uppercase() ?: "?"
@@ -839,4 +1010,12 @@ class MainActivity : AppCompatActivity() {
             if (d is AnimatedImageDrawable) { d.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE; d.start() }
         } catch (e: Exception) { startBg.setImageResource(R.drawable.bg_vapor) }
     }
+}
+
+enum class Mood(val res: Int) {
+    HAPPY(R.drawable.mascot_happy),
+    SLEEPY(R.drawable.mascot_sleepy),
+    SHIELD(R.drawable.mascot_shield),
+    PARTY(R.drawable.mascot_party),
+    SPARKLE(R.drawable.mascot_sparkle)
 }

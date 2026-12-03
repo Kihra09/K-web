@@ -6,7 +6,8 @@
     <FrameLayout android:id="@+id/topSlot"
         android:layout_width="match_parent" android:layout_height="wrap_content" />
 
-    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp"
+    <com.kihra.browser.PullFrame android:id="@+id/content"
+        android:layout_width="match_parent" android:layout_height="0dp"
         android:layout_weight="1">
 
         <org.mozilla.geckoview.GeckoView android:id="@+id/gecko"
@@ -60,7 +61,33 @@
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent" android:layout_height="3dp"
             android:layout_gravity="top" android:max="100" android:visibility="gone" />
-    </FrameLayout>
+
+        <TextView android:id="@+id/pullHint"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_gravity="top|center_horizontal" android:padding="8dp"
+            android:text="♡ pull to refresh ♡" android:textSize="14sp" android:visibility="gone" />
+
+        <View android:id="@+id/tint"
+            android:layout_width="match_parent" android:layout_height="match_parent"
+            android:visibility="gone" />
+
+        <View android:id="@+id/scan"
+            android:layout_width="match_parent" android:layout_height="match_parent"
+            android:visibility="gone" />
+
+        <LinearLayout android:id="@+id/mascotBox"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_gravity="bottom|end" android:layout_margin="10dp"
+            android:gravity="bottom" android:orientation="horizontal" android:visibility="gone">
+            <TextView android:id="@+id/mascotText"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp" android:maxWidth="210dp"
+                android:padding="8dp" android:textSize="14sp" />
+            <ImageView android:id="@+id/mascotImg"
+                android:layout_width="72dp" android:layout_height="72dp"
+                android:scaleType="fitCenter" />
+        </LinearLayout>
+    </com.kihra.browser.PullFrame>
 
     <LinearLayout android:id="@+id/findBar"
         android:layout_width="match_parent" android:layout_height="wrap_content"

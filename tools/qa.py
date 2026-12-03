@@ -44,6 +44,12 @@ for f in list(res.rglob("*.xml")) + [app / "AndroidManifest.xml"]:
             checks += 1
             if n not in known:
                 problems.append(f"{f.name}: @{kind}/{n} missing")
+raws = {f.stem for f in (res / "raw").glob("*")} if (res / "raw").exists() else set()
+for f in kt:
+    for n in set(re.findall(r"(?<!android\.)R\.raw\.(\w+)", f.read_text(encoding="utf-8"))):
+        checks += 1
+        if n not in raws:
+            problems.append(f"{f.name}: R.raw.{n} missing")
 for f in kt:
     for n in set(re.findall(r"(?<!android\.)R\.drawable\.(\w+)", f.read_text(encoding="utf-8"))):
         checks += 1

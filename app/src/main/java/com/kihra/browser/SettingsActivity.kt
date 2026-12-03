@@ -4,6 +4,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.StateListDrawable
@@ -17,6 +18,7 @@ import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -27,6 +29,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
+import org.mozilla.geckoview.StorageController
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -93,6 +96,9 @@ class SettingsActivity : AppCompatActivity() {
         sw(general, "Address bar at bottom", "bar_bottom", false)
         sw(general, "Keep screen on", "keep_on", false)
         sw(general, "Show only the site name in the address bar", "host_only", false)
+        sw(general, "Scanlines (retro CRT look)", "scanlines", false)
+        sw(general, "8-bit tap sounds", "sfx", false)
+        sw(general, "Mascot reactions (Kuu)", "mascot", true)
         label(general, "Search engine")
         val names = Cfg.engines.keys.toList()
         val spinner = Spinner(this).apply {
@@ -130,7 +136,23 @@ class SettingsActivity : AppCompatActivity() {
         val privacy = card(col, "Privacy.exe")
         sw(privacy, "Ad & tracker blocking", "adblock", true, "Restart the app to apply")
         sw(privacy, "Clear history when app closes", "clear_exit", false)
+        privacy.addView(TextView(this).apply {
+            text = "K-web keeps your history, bookmarks and settings only on this phone. " +
+                "No accounts, no analytics, nothing is sent to us. Private tabs save no history. " +
+                "Camera, microphone and location are only used when a site asks and you tap Allow."
+            textSize = 14f; setTextColor(SOFT); setPadding(0, dp(6), 0, dp(4))
+        })
         pxBtn(privacy, "Clear history now") { Db(this).clear("history"); toast("History cleared") }
+        pxBtn(privacy, "Clear cookies & site data") {
+            try {
+                GeckoHolder.get(this, p.getBoolean("adblock", true))
+                    .storageController.clearData(StorageController.ClearFlags.ALL)
+                toast("Cookies & site data cleared")
+            } catch (e: Exception) { toast("Could not clear site data") }
+        }
+        pxBtn(privacy, "App permissions (Android settings)") {
+            startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+        }
 
         // ---- Bookmarks ----
         val data = card(col, "Bookmarks.exe")
@@ -160,6 +182,33 @@ class SettingsActivity : AppCompatActivity() {
             p.edit().remove("c_bar").remove("c_text").remove("c_accent").remove("c_bg").apply()
             File(filesDir, "theme_bg").delete(); toast("Theme reset")
         }
+
+        // ---- Mascot ----
+        val mascot = card(col, "Kuu.exe")
+        mascot.addView(ImageView(this).apply {
+            setImageResource(R.drawable.mascot_happy)
+            (drawable as? BitmapDrawable)?.isFilterBitmap = false
+            layoutParams = LinearLayout.LayoutParams(dp(96), dp(96)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(6) }
+        })
+        mascot.addView(TextView(this).apply {
+            text = "Meet Kuu, a marshmallow bunny with a headset. She cheers when you block trackers, " +
+                "open lots of tabs, change looks, or browse late at night. Tap her bubble to dismiss it."
+            textSize = 14f; setTextColor(INK); setPadding(0, dp(6), 0, 0)
+        })
+
+        // ---- Legal ----
+        val legal = card(col, "Legal.exe")
+        legal.addView(TextView(this).apply {
+            text = "Open source used in K-web:\n" +
+                "\u2022 GeckoView, Mozilla (MPL 2.0)\n" +
+                "\u2022 uBlock Origin, Raymond Hill (GPLv3). K-web's source: github.com/Kihra09/K-web\n" +
+                "\u2022 AndroidX and Kotlin (Apache 2.0)\n" +
+                "\u2022 Font \"basiic\" and the POLLYGRID template (public domain, Unlicense)\n\n" +
+                "Kuu, the sprites, the vaporwave background and the sounds are original to K-web.\n\n" +
+                "K-web is an independent app with a Y2K webcore look. It is not affiliated with or endorsed by " +
+                "any game, studio or publisher."
+            textSize = 13f; setTextColor(INK); setPadding(0, dp(6), 0, 0)
+        })
 
         // ---- About ----
         val about = card(col, "About.exe")

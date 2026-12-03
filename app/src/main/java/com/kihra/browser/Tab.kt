@@ -10,5 +10,6 @@ class Tab(val session: GeckoSession, val private: Boolean) {
     var canBack = false
     var canFwd = false
     var desktop = false
+    var scrollY = 0
     fun label(): String = title.ifEmpty { url.ifEmpty { "New tab" } }
 }

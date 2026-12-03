@@ -1,5 +1,11 @@
 # K-web changelog (Tempo)
 
+## update11 - v1.10.0
+- Vex: night tint (warm/dark) from the menu; scanlines; 8-bit tap sounds (original, off by default); swipe the address bar to switch tabs; pull down at the top of a page to refresh; speed-dial tiles can be long-pressed to remove; private tabs get a moon badge
+- Vex + Pixel: Kuu, an original pixel mascot in 5 moods, reacts to blocked trackers, many tabs, theme switches and late-night browsing
+- Tempo: default-browser prompt (Android role dialog), Privacy & permissions section, clear site data, Legal.exe with open-source and font credits
+- Glitch: new APIs used (watch the log): ScrollDelegate, ContentBlocking.Delegate, StorageController.ClearFlags.ALL, RoleManager
+
 ## update10 - v1.9.0
 - Vex + Pixel: NEEDY STREAMER OVERLOAD look by default: pastel window-style toolbar, pixel font (basiic, public domain, from POLLYGRID), vaporwave start page with a "K-web.exe" window card, hearts, pixel buttons, themed dialogs and menus
 - Vex: cute settings screen (window cards, pixel buttons, pink switches) + five one-tap theme presets (Needy Pink, Midnight Stream, Mint Soda, Yami Kawaii, Strawberry Milk)
