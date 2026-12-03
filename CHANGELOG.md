@@ -1,5 +1,9 @@
 # K-web changelog (Tempo)
 
+## update6 - v1.5.0
+- Vex: custom homepage for new tabs (Settings > Homepage)
+- Glitch: downloadable K-web-build-log artifact on every run (success or fail)
+
 ## update5 - v1.4.0
 - Vex: "Clear history when app closes" setting
 - Glitch: log now extracts "What went wrong", Kotlin errors, last tasks, versions; full gradle log saved as gradle-full.txt on build-log branch

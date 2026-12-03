@@ -162,7 +162,7 @@ class MainActivity : AppCompatActivity() {
         backBtn.setOnClickListener { cur?.session?.goBack() }
         fwdBtn.setOnClickListener { cur?.session?.goForward() }
         reloadBtn.setOnClickListener { cur?.let { if (it.loading) it.session.stop() else it.session.reload() } }
-        newTabBtn.setOnClickListener { newTab(false) }
+        newTabBtn.setOnClickListener { newHomeTab() }
         starBtn.setOnClickListener { toggleBookmark() }
         tabsBtn.setOnClickListener { showTabs() }
         menuBtn.setOnClickListener { showMenu(it) }
@@ -244,6 +244,11 @@ class MainActivity : AppCompatActivity() {
         select(t)
         if (!popup && !url.isNullOrEmpty()) load(t, url)
         return t
+    }
+
+    private fun newHomeTab(private: Boolean = false) {
+        val h = p.getString("home", "") ?: ""
+        newTab(private, if (h.isBlank()) null else Cfg.resolve(p, h))
     }
 
     private fun select(t: Tab, attempt: Int = 0) {
@@ -627,7 +632,7 @@ class MainActivity : AppCompatActivity() {
         }
         list.adapter = adapter
         val dlg = AlertDialog.Builder(this).setTitle("Tabs").setView(list)
-            .setPositiveButton("New tab") { _, _ -> newTab(false) }
+            .setPositiveButton("New tab") { _, _ -> newHomeTab() }
             .setNeutralButton("Private tab") { _, _ -> newTab(true) }
             .setNegativeButton("Close", null).create()
         list.setOnItemClickListener { _, _, i, _ -> select(tabs[i]); dlg.dismiss() }
@@ -652,7 +657,7 @@ class MainActivity : AppCompatActivity() {
         m.menu.add(0, 9, 0, "Settings")
         m.setOnMenuItemClickListener {
             when (it.itemId) {
-                1 -> newTab(false)
+                1 -> newHomeTab()
                 2 -> newTab(true)
                 3 -> toggleBookmark()
                 4 -> listLauncher.launch(Intent(this, ListScreenActivity::class.java).putExtra("kind", "bookmarks"))

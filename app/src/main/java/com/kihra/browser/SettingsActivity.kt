@@ -70,6 +70,19 @@ class SettingsActivity : AppCompatActivity() {
             }
         })
 
+        btn("Homepage (new tabs)") {
+            val input = android.widget.EditText(this).apply {
+                setText(p.getString("home", ""))
+                hint = "https://...  (blank = start page)"
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+            }
+            AlertDialog.Builder(this).setTitle("Homepage").setView(input)
+                .setPositiveButton("Save") { _, _ ->
+                    p.edit().putString("home", input.text.toString().trim()).apply(); toast("Saved")
+                }
+                .setNegativeButton("Cancel", null).show()
+        }
+
         header("THEME")
         btn("Toolbar color") { pickColor("c_bar", Cfg.D_BAR, "Toolbar color") }
         btn("Text & icon color") { pickColor("c_text", Cfg.D_TEXT, "Text & icon color") }
