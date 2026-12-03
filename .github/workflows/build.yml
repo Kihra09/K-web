@@ -26,13 +26,13 @@ jobs:
         shell: bash
         run: python3 tools/qa.py 2>&1 | tee /tmp/qa.txt
 
-      - name: Install Gradle 8.9
+      - name: Install Gradle 8.11.1
         shell: bash
         run: |
-          curl -fsSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.9-bin.zip
+          curl -fsSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.11.1-bin.zip
           sudo unzip -q /tmp/gradle.zip -d /opt
-          echo "/opt/gradle-8.9/bin" >> "$GITHUB_PATH"
-          echo "gradle 8.9 installed" | tee /tmp/tools.txt
+          echo "/opt/gradle-8.11.1/bin" >> "$GITHUB_PATH"
+          echo "gradle 8.11.1 installed" | tee /tmp/tools.txt
 
       - name: Accept Android SDK licenses
         shell: bash
@@ -85,11 +85,22 @@ jobs:
             echo "--- STEPS ---"
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '.jobs[0].steps[] | "\(.number). \(.name): \(.conclusion // "running")"' 2>&1 || echo "step list unavailable"
             echo "--- TOOLS ---";      cat /tmp/tools.txt 2>/dev/null || echo "none"
+            echo "--- VERSIONS ---"
+            echo "java: $(java -version 2>&1 | head -1)"
+            echo "gradle: $(gradle --version 2>/dev/null | grep -m1 '^Gradle')"
+            echo "agp: $(grep -o 'com.android.application") version "[^"]*"' build.gradle.kts)"
+            echo "compileSdk: $(grep -o 'compileSdk = [0-9]*' app/build.gradle.kts)"
             echo "--- GeckoView ---";  cat /tmp/gv.txt 2>/dev/null || echo "not resolved"
             echo "--- uBlock ---";     cat /tmp/ubo.txt 2>/dev/null || echo "not bundled"
             echo "--- Pixel QA ---";   tail -25 /tmp/qa.txt 2>/dev/null || echo "no output"
-            echo "--- ERRORS ---"
-            grep -nE "^e: |error:|FAILURE:|What went wrong|Could not (resolve|find|get)|Caused by|Unresolved reference|Execution failed" /tmp/gradle.txt 2>/dev/null | head -40 || true
+            echo "--- WHAT WENT WRONG ---"
+            sed -n '/\* What went wrong:/,/\* Try:/p' /tmp/gradle.txt 2>/dev/null | head -30 || true
+            echo "--- KOTLIN ERRORS ---"
+            grep -nE "^e: " /tmp/gradle.txt 2>/dev/null | head -20 || true
+            echo "--- FIRST CAUSES ---"
+            grep -n "Caused by" /tmp/gradle.txt 2>/dev/null | head -5 || true
+            echo "--- LAST TASKS ---"
+            grep -E "^> Task" /tmp/gradle.txt 2>/dev/null | tail -8 || true
             echo "--- LAST 40 LINES ---"
             tail -40 /tmp/gradle.txt 2>/dev/null || echo "gradle never ran"
           } > build-log.txt
@@ -103,7 +114,9 @@ jobs:
           git config user.email "crew@users.noreply.github.com"
           git checkout --orphan build-log
           git rm -rf --cached . > /dev/null 2>&1 || true
+          cp /tmp/gradle.txt gradle-full.txt 2>/dev/null || true
           git add build-log.txt
+          [ -f gradle-full.txt ] && git add gradle-full.txt || true
           git commit -qm "build log #$GITHUB_RUN_NUMBER"
           git push -f origin build-log
 

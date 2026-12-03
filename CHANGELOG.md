@@ -1,5 +1,10 @@
 # K-web changelog (Tempo)
 
+## update5 - v1.4.0
+- Vex: "Clear history when app closes" setting
+- Glitch: log now extracts "What went wrong", Kotlin errors, last tasks, versions; full gradle log saved as gradle-full.txt on build-log branch
+- Glitch: build toolchain bumped (AGP 8.9.1, Gradle 8.11.1, Kotlin 2.1.0, compileSdk 36) - suspected cause of failed build, newest GeckoView needs newer Android deps
+
 ## update4 - v1.3.0
 - Vex: "Keep screen on" setting
 - Glitch: workflow no longer depends on setup-android/setup-gradle actions; log now lists every step result

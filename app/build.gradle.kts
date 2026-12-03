@@ -11,14 +11,14 @@ base { archivesName.set("K-web") }
 
 android {
     namespace = "com.kihra.browser"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.kweb.browser"
         minSdk = 29
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.3.0"
+        versionCode = 5
+        versionName = "1.4.0"
         ndk { abiFilters += "arm64-v8a" }
     }
 

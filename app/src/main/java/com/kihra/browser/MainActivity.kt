@@ -219,6 +219,11 @@ class MainActivity : AppCompatActivity() {
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
+    override fun onDestroy() {
+        if (isFinishing && p.getBoolean("clear_exit", false)) db.clear("history")
+        super.onDestroy()
+    }
+
     override fun onPause() {
         super.onPause()
         val pub = tabs.filter { !it.private }
