@@ -1,9 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="AppTheme" parent="Theme.AppCompat.NoActionBar">
-        <item name="android:windowBackground">@color/bg</item>
-        <item name="android:statusBarColor">@color/bg</item>
-        <item name="android:navigationBarColor">@color/bg</item>
+    <style name="AppTheme" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:windowBackground">@color/nso_bg</item>
+        <item name="android:statusBarColor">@color/nso_bar</item>
+        <item name="android:navigationBarColor">@color/nso_bar</item>
+        <item name="android:fontFamily">@font/basiic</item>
+        <item name="fontFamily">@font/basiic</item>
+        <item name="colorAccent">@color/nso_purple</item>
+        <item name="android:textColorPrimary">@color/nso_purple</item>
+        <item name="android:textColorSecondary">@color/nso_purple_soft</item>
+        <item name="alertDialogTheme">@style/NsoDialog</item>
+        <item name="android:popupMenuStyle">@style/NsoPopup</item>
+        <item name="popupMenuStyle">@style/NsoPopup</item>
     </style>
-    <style name="AppTheme.Bar" parent="Theme.AppCompat" />
+
+    <style name="AppTheme.Bar" parent="Theme.AppCompat.Light.DarkActionBar">
+        <item name="colorPrimary">@color/nso_title</item>
+        <item name="colorPrimaryDark">@color/nso_border</item>
+        <item name="colorAccent">@color/nso_pink</item>
+        <item name="android:windowBackground">@color/nso_bg</item>
+        <item name="android:fontFamily">@font/basiic</item>
+        <item name="fontFamily">@font/basiic</item>
+        <item name="alertDialogTheme">@style/NsoDialog</item>
+        <item name="android:popupMenuStyle">@style/NsoPopup</item>
+        <item name="popupMenuStyle">@style/NsoPopup</item>
+    </style>
+
+    <style name="NsoDialog" parent="Theme.AppCompat.Light.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/bg_dialog</item>
+        <item name="android:fontFamily">@font/basiic</item>
+        <item name="fontFamily">@font/basiic</item>
+        <item name="colorAccent">@color/nso_purple</item>
+        <item name="android:textColorPrimary">@color/nso_purple</item>
+        <item name="android:textColorSecondary">@color/nso_purple_soft</item>
+    </style>
+
+    <style name="NsoPopup" parent="Widget.AppCompat.Light.PopupMenu">
+        <item name="android:popupBackground">@drawable/bg_popup</item>
+    </style>
 </resources>

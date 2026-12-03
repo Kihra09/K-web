@@ -31,12 +31,15 @@ class ListScreenActivity : AppCompatActivity() {
             override fun getView(pos: Int, cv: View?, parent: ViewGroup): View {
                 val v = super.getView(pos, cv, parent)
                 val r = getItem(pos)!!
-                v.findViewById<TextView>(android.R.id.text1).apply { text = r.second.ifEmpty { r.first }; maxLines = 1 }
-                v.findViewById<TextView>(android.R.id.text2).apply { text = r.first; maxLines = 1 }
+                v.findViewById<TextView>(android.R.id.text1).apply { text = r.second.ifEmpty { r.first }; maxLines = 1; setTextColor(0xFF4B2BC4.toInt()) }
+                v.findViewById<TextView>(android.R.id.text2).apply { text = r.first; maxLines = 1; setTextColor(0xFF7A5CC8.toInt()) }
                 return v
             }
         }
         val lv = ListView(this)
+        lv.background = Cfg.patternBg(this)
+        lv.divider = android.graphics.drawable.ColorDrawable(0xFFB79BEA.toInt())
+        lv.dividerHeight = 4
         lv.adapter = adapter
         lv.setOnItemClickListener { _, _, i, _ ->
             val r = adapter.getItem(i) ?: return@setOnItemClickListener

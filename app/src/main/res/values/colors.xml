@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#11111B</color>
-    <color name="ic_bg">#7C4DFF</color>
+    <color name="nso_bg">#F3E3FB</color>
+    <color name="nso_bar">#E8D2F8</color>
+    <color name="nso_purple">#4B2BC4</color>
+    <color name="nso_purple_soft">#7A5CC8</color>
+    <color name="nso_title">#B79BEA</color>
+    <color name="nso_border">#5A32C8</color>
+    <color name="nso_pink">#FF7ED8</color>
+    <color name="ic_bg">#B79BEA</color>
 </resources>

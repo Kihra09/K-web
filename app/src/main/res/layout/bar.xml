@@ -12,7 +12,7 @@
             android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1"
             android:hint="Search or enter address" android:singleLine="true"
             android:selectAllOnFocus="true" android:inputType="textUri"
-            android:imeOptions="actionGo" android:textSize="15sp"
+            android:imeOptions="actionGo" android:textSize="17sp"
             android:paddingStart="16dp" android:paddingEnd="16dp" />
         <Button android:id="@+id/tabsBtn" style="?android:attr/borderlessButtonStyle"
             android:layout_width="wrap_content" android:layout_height="44dp"
@@ -41,6 +41,6 @@
             android:minHeight="0dp" android:text="＋" android:textSize="20sp" />
         <Button android:id="@+id/starBtn" style="?android:attr/borderlessButtonStyle"
             android:layout_width="0dp" android:layout_height="42dp" android:layout_weight="1"
-            android:minHeight="0dp" android:text="☆" android:textSize="20sp" />
+            android:minHeight="0dp" android:text="♡" android:textSize="22sp" />
     </LinearLayout>
 </LinearLayout>

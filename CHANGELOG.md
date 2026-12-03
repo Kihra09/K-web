@@ -1,5 +1,10 @@
 # K-web changelog (Tempo)
 
+## update10 - v1.9.0
+- Vex + Pixel: NEEDY STREAMER OVERLOAD look by default: pastel window-style toolbar, pixel font (basiic, public domain, from POLLYGRID), vaporwave start page with a "K-web.exe" window card, hearts, pixel buttons, themed dialogs and menus
+- Vex: cute settings screen (window cards, pixel buttons, pink switches) + five one-tap theme presets (Needy Pink, Midnight Stream, Mint Soda, Yami Kawaii, Strawberry Milk)
+- Pixel: qa.py now also checks drawables, fonts, colors, styles and mipmaps
+
 ## update9 - v1.8.0
 - Glitch: ROOT CAUSE from log: repo also contains files of another project (com/remaster/wrestling, libGDX) under app/src/main/kotlin; every error was in those files, none in K-web code
 - Glitch: CI now removes foreign sources before building; tools/doctor.py diagnoses known failures and is printed in every log; log also lists repo contents

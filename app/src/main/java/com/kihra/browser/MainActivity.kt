@@ -11,6 +11,7 @@ import android.graphics.ImageDecoder
 import android.graphics.Typeface
 import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.net.Uri
 import android.content.ContentValues
 import android.provider.MediaStore
@@ -80,6 +81,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var barTexts: List<TextView>
     private lateinit var findBar: LinearLayout
     private lateinit var startDial: LinearLayout
+    private lateinit var startCard: LinearLayout
+    private lateinit var startTitleBar: LinearLayout
+    private lateinit var startTitle: TextView
+    private lateinit var startCtl: TextView
+    private lateinit var startTag: TextView
     private lateinit var findField: EditText
     private var androidPermCb: PermissionDelegate.Callback? = null
     private val androidPerm = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
@@ -135,6 +141,11 @@ class MainActivity : AppCompatActivity() {
         bottomSlot = findViewById(R.id.bottomSlot)
         findBar = findViewById(R.id.findBar)
         startDial = findViewById(R.id.startDial)
+        startCard = findViewById(R.id.startCard)
+        startTitleBar = findViewById(R.id.startTitleBar)
+        startTitle = findViewById(R.id.startTitle)
+        startCtl = findViewById(R.id.startCtl)
+        startTag = findViewById(R.id.startTag)
         findField = findViewById(R.id.findField)
         findViewById<Button>(R.id.findNext).setOnClickListener { findIn(0) }
         findViewById<Button>(R.id.findPrev).setOnClickListener { findIn(1) }
@@ -717,15 +728,15 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshUi() {
         val t = cur ?: return
-        tabsBtn.text = tabs.size.toString()
+        tabsBtn.text = "[" + tabs.size + "]"
         startPage.visibility = if (t.url.isEmpty()) View.VISIBLE else View.GONE
-        startLabel.text = if (t.private) "Private tab" else "K-web"
+        startLabel.text = if (t.private) "Private tab \u263E" else "K-web \u2661"
         startDial.visibility = if (t.private) View.GONE else View.VISIBLE
         refreshUrlText()
         backBtn.alpha = if (t.canBack) 1f else 0.35f
         fwdBtn.alpha = if (t.canFwd) 1f else 0.35f
         reloadBtn.text = if (t.loading) "✕" else "⟳"
-        starBtn.text = if (t.url.isNotEmpty() && db.isBookmarked(t.url)) "★" else "☆"
+        starBtn.text = if (t.url.isNotEmpty() && db.isBookmarked(t.url)) "♥" else "♡"
         progress.visibility = if (t.loading) View.VISIBLE else View.GONE
         progress.progress = t.progress
         applyTheme(false)
@@ -747,7 +758,7 @@ class MainActivity : AppCompatActivity() {
             tile.addView(TextView(this).apply {
                 text = name.firstOrNull()?.uppercase() ?: "?"
                 gravity = Gravity.CENTER; textSize = 20f; setTextColor(txt)
-                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(alpha(acc, 200)) }
+                background = pixelBox(alpha(acc, 235), txt, 2)
                 layoutParams = LinearLayout.LayoutParams(120, 120)
             })
             tile.addView(TextView(this).apply {
@@ -760,42 +771,65 @@ class MainActivity : AppCompatActivity() {
 
     private fun alpha(c: Int, a: Int) = Color.argb(a, Color.red(c), Color.green(c), Color.blue(c))
 
+    private fun px(dp: Int) = (dp * resources.displayMetrics.density).toInt()
+
+    private fun pixelBox(fill: Int, stroke: Int, w: Int = 3): GradientDrawable =
+        GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; setColor(fill); setStroke(px(w), stroke) }
+
+    private fun windowBg(fill: Int, border: Int, shadow: Int): LayerDrawable {
+        val d = px(5)
+        val l = LayerDrawable(arrayOf(GradientDrawable().apply { setColor(shadow) }, pixelBox(fill, border)))
+        l.setLayerInset(0, d, d, 0, 0)
+        l.setLayerInset(1, 0, 0, d, d)
+        return l
+    }
+
     private fun applyTheme(withImage: Boolean) {
         val barC = p.getInt("c_bar", Cfg.D_BAR)
-        val txt = p.getInt("c_text", Cfg.D_TEXT)
+        val inkPref = p.getInt("c_text", Cfg.D_TEXT)
         val acc = p.getInt("c_accent", Cfg.D_ACC)
         val bg = p.getInt("c_bg", Cfg.D_BG)
-        val barColor = if (cur?.private == true) 0xFF2A0A3D.toInt() else barC
+        val priv = cur?.private == true
+        val barColor = if (priv) 0xFF2A0A3D.toInt() else barC
+        val ink = if (priv) 0xFFFFD6F5.toInt() else inkPref
+        val barLight = ColorUtils.calculateLuminance(barColor) > 0.5
+        val bgLight = ColorUtils.calculateLuminance(bg) > 0.5
+        val barField = if (barLight) 0xCCFFFFFF.toInt() else 0x66000000
+        val bgField = if (bgLight) 0xE6FFFFFF.toInt() else 0x80000000.toInt()
 
-        bar.setBackgroundColor(barColor)
-        barTexts.forEach { it.setTextColor(txt) }
-        urlField.setHintTextColor(alpha(txt, 130))
-        urlField.background = GradientDrawable().apply { cornerRadius = 60f; setColor(alpha(txt, 38)) }
+        bar.background = pixelBox(barColor, ink, 2)
+        barTexts.forEach { it.setTextColor(ink) }
+        urlField.setHintTextColor(alpha(ink, 130))
+        urlField.background = pixelBox(barField, ink, 2)
+        findBar.background = pixelBox(barColor, ink, 2)
+        for (i in 0 until findBar.childCount) (findBar.getChildAt(i) as? TextView)?.setTextColor(ink)
+        findField.background = pixelBox(barField, ink, 2)
 
         startPage.setBackgroundColor(bg)
-        startLabel.setTextColor(txt)
-        startSearch.setTextColor(txt)
-        startSearch.setHintTextColor(alpha(txt, 150))
-        startSearch.background = GradientDrawable().apply {
-            cornerRadius = 80f; setColor(alpha(barC, 215)); setStroke(3, acc)
-        }
+        startCard.background = windowBg(bg, inkPref, alpha(inkPref, 110))
+        startCard.setPadding(0, 0, px(5), px(5))
+        startTitleBar.setBackgroundColor(barC)
+        startTitle.setTextColor(inkPref)
+        startCtl.setTextColor(inkPref)
+        startLabel.setTextColor(inkPref)
+        startTag.setTextColor(alpha(inkPref, 190))
+        startSearch.setTextColor(inkPref)
+        startSearch.setHintTextColor(alpha(inkPref, 150))
+        startSearch.background = pixelBox(bgField, inkPref, 3)
         progress.progressTintList = ColorStateList.valueOf(acc)
-        findBar.setBackgroundColor(barColor)
-        for (i in 0 until findBar.childCount) (findBar.getChildAt(i) as? TextView)?.setTextColor(txt)
 
         window.statusBarColor = barColor
         window.navigationBarColor = barColor
-        val light = ColorUtils.calculateLuminance(barColor) > 0.5
         WindowInsetsControllerCompat(window, window.decorView).apply {
-            isAppearanceLightStatusBars = light
-            isAppearanceLightNavigationBars = light
+            isAppearanceLightStatusBars = barLight
+            isAppearanceLightNavigationBars = barLight
         }
         if (withImage) loadThemeImage()
     }
 
     private fun loadThemeImage() {
         val f = File(filesDir, "theme_bg")
-        if (!f.exists()) { startBg.setImageDrawable(null); return }
+        if (!f.exists()) { startBg.setImageResource(R.drawable.bg_vapor); return }
         try {
             val d = ImageDecoder.decodeDrawable(ImageDecoder.createSource(f)) { dec, info, _ ->
                 val m = maxOf(info.size.width, info.size.height)
@@ -803,6 +837,6 @@ class MainActivity : AppCompatActivity() {
             }
             startBg.setImageDrawable(d)
             if (d is AnimatedImageDrawable) { d.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE; d.start() }
-        } catch (e: Exception) { startBg.setImageDrawable(null) }
+        } catch (e: Exception) { startBg.setImageResource(R.drawable.bg_vapor) }
     }
 }

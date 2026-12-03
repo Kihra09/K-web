@@ -27,6 +27,29 @@ for f in kt:
     if s.count("(") != s.count(")"):
         problems.append(f"{f.name}: unbalanced parentheses")
 
+# resource references (drawables, fonts, colors, styles, mipmaps)
+res = app / "res"
+drawables, mipmaps = set(), set()
+for dd in res.glob("drawable*"):
+    drawables |= {f.stem for f in dd.glob("*")}
+for dd in res.glob("mipmap*"):
+    mipmaps |= {f.stem for f in dd.glob("*")}
+fonts = {f.stem for f in (res / "font").glob("*")} if (res / "font").exists() else set()
+colors = set(re.findall(r'<color name="(\w+)"', (res / "values/colors.xml").read_text(encoding="utf-8")))
+styles = set(re.findall(r'<style name="([\w.]+)"', (res / "values/styles.xml").read_text(encoding="utf-8")))
+for f in list(res.rglob("*.xml")) + [app / "AndroidManifest.xml"]:
+    t = f.read_text(encoding="utf-8")
+    for kind, known in (("drawable", drawables), ("font", fonts), ("color", colors), ("style", styles), ("mipmap", mipmaps)):
+        for n in set(re.findall(r"@" + kind + r"/([\w.]+)", t)):
+            checks += 1
+            if n not in known:
+                problems.append(f"{f.name}: @{kind}/{n} missing")
+for f in kt:
+    for n in set(re.findall(r"(?<!android\.)R\.drawable\.(\w+)", f.read_text(encoding="utf-8"))):
+        checks += 1
+        if n not in drawables:
+            problems.append(f"{f.name}: R.drawable.{n} missing")
+
 manifest = (app / "AndroidManifest.xml").read_text(encoding="utf-8")
 for a in re.findall(r'android:name="\.(\w+)"', manifest):
     checks += 1

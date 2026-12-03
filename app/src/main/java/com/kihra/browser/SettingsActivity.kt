@@ -1,13 +1,22 @@
 package com.kihra.browser
 
+import android.content.Intent
 import android.content.SharedPreferences
+import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import android.graphics.drawable.StateListDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -22,8 +31,28 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
+class Preset(val name: String, val bar: Int, val ink: Int, val acc: Int, val bg: Int)
+
 class SettingsActivity : AppCompatActivity() {
     private lateinit var p: SharedPreferences
+
+    private val INK = 0xFF4B2BC4.toInt()
+    private val SOFT = 0xFF7A5CC8.toInt()
+    private val BORDER = 0xFF5A32C8.toInt()
+    private val TITLE = 0xFFB79BEA.toInt()
+    private val CARD = 0xFFFBEFFF.toInt()
+    private val PINK = 0xFFFFD1F0.toInt()
+    private val CYAN = 0xFFBFF6F0.toInt()
+    private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
+    private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
+
+    private val presets = listOf(
+        Preset("\u2661 Needy Pink", 0xFFE8D2F8.toInt(), 0xFF4B2BC4.toInt(), 0xFFFF7FD6.toInt(), 0xFFF4E6FC.toInt()),
+        Preset("\u263E Midnight Stream", 0xFF1E1240.toInt(), 0xFFF3D9FF.toInt(), 0xFF7CF2E8.toInt(), 0xFF120A2A.toInt()),
+        Preset("\u273F Mint Soda", 0xFFCFF7F0.toInt(), 0xFF1F5C7A.toInt(), 0xFF38C9E8.toInt(), 0xFFE9FFFB.toInt()),
+        Preset("\u2605 Yami Kawaii", 0xFF2A1030.toInt(), 0xFFFFB3E6.toInt(), 0xFFFF4FA8.toInt(), 0xFF1A0A1E.toInt()),
+        Preset("\u266A Strawberry Milk", 0xFFFFD6E8.toInt(), 0xFF8A2D5F.toInt(), 0xFFFF6FA8.toInt(), 0xFFFFF0F6.toInt())
+    )
 
     private val bgPicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) saveBg(uri)
@@ -33,38 +62,40 @@ class SettingsActivity : AppCompatActivity() {
         if (uri != null) importBookmarks(uri)
     }
 
+    private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
+    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
+
+    private fun box(fill: Int, stroke: Int, w: Int = 3): GradientDrawable =
+        GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; setColor(fill); setStroke(dp(w), stroke) }
+
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         p = Cfg.prefs(this)
-        title = "Settings"
+        title = "K-web \u2661 settings"
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
 
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(40, 24, 40, 60) }
-        setContentView(ScrollView(this).apply { addView(col) })
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(40))
+        }
+        setContentView(ScrollView(this).apply { background = Cfg.patternBg(this@SettingsActivity); addView(col) })
 
-        fun header(t: String) = col.addView(TextView(this).apply {
-            text = t; textSize = 13f; setTextColor(0xFF9E9EFF.toInt()); setPadding(0, 40, 0, 8)
+        col.addView(TextView(this).apply {
+            text = "K-web \u2661"; textSize = 36f; gravity = Gravity.CENTER; setTextColor(INK)
         })
-        fun sw(label: String, key: String, def: Boolean, note: String? = null) = col.addView(SwitchCompat(this).apply {
-            text = label; isChecked = p.getBoolean(key, def); setPadding(0, 16, 0, 16)
-            setOnCheckedChangeListener { _, c ->
-                p.edit().putBoolean(key, c).apply()
-                if (note != null) Toast.makeText(this@SettingsActivity, note, Toast.LENGTH_SHORT).show()
-            }
-        })
-        fun btn(label: String, onClick: () -> Unit) = col.addView(Button(this).apply {
-            text = label; isAllCaps = false; setOnClickListener { onClick() }
+        col.addView(TextView(this).apply {
+            text = "~ make it yours, stay kawaii ~"; textSize = 14f; gravity = Gravity.CENTER
+            setTextColor(SOFT); setPadding(0, 0, 0, dp(16))
         })
 
-        header("GENERAL")
-        sw("Address bar at bottom", "bar_bottom", false)
-        sw("Ad & tracker blocking", "adblock", true, "Restart the app to apply")
-        sw("Keep screen on", "keep_on", false)
-        sw("Clear history when app closes", "clear_exit", false)
-        sw("Show only the site name in the address bar", "host_only", false)
-        col.addView(TextView(this).apply { text = "Search engine"; setPadding(0, 24, 0, 0) })
+        // ---- General ----
+        val general = card(col, "General.exe")
+        sw(general, "Address bar at bottom", "bar_bottom", false)
+        sw(general, "Keep screen on", "keep_on", false)
+        sw(general, "Show only the site name in the address bar", "host_only", false)
+        label(general, "Search engine")
         val names = Cfg.engines.keys.toList()
-        col.addView(Spinner(this).apply {
+        val spinner = Spinner(this).apply {
             adapter = ArrayAdapter(this@SettingsActivity, android.R.layout.simple_spinner_dropdown_item, names)
             setSelection(names.indexOf(p.getString("engine", "DuckDuckGo")).coerceAtLeast(0))
             onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
@@ -73,44 +104,138 @@ class SettingsActivity : AppCompatActivity() {
                 }
                 override fun onNothingSelected(a: AdapterView<*>?) {}
             }
+        }
+        general.addView(FrameLayout(this).apply {
+            background = box(0xFFFFFFFF.toInt(), BORDER, 2)
+            setPadding(dp(4), dp(2), dp(4), dp(2))
+            addView(spinner)
         })
-
-        btn("Homepage (new tabs)") {
-            val input = android.widget.EditText(this).apply {
+        pxBtn(general, "Homepage (new tabs)") {
+            val input = EditText(this).apply {
                 setText(p.getString("home", ""))
                 hint = "https://...  (blank = start page)"
                 inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
             }
             AlertDialog.Builder(this).setTitle("Homepage").setView(input)
                 .setPositiveButton("Save") { _, _ ->
-                    p.edit().putString("home", input.text.toString().trim()).apply(); toast("Saved")
+                    p.edit().putString("home", input.text.toString().trim()).apply(); toast("Saved \u2661")
                 }
                 .setNegativeButton("Cancel", null).show()
         }
-
-        btn("Set K-web as default browser") {
-            startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+        pxBtn(general, "Set K-web as default browser") {
+            startActivity(Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
         }
-        btn("Export bookmarks to Downloads") { exportBookmarks() }
-        btn("Import bookmarks (text file)") { importPicker.launch("text/plain") }
 
-        header("THEME")
-        btn("Toolbar color") { pickColor("c_bar", Cfg.D_BAR, "Toolbar color") }
-        btn("Text & icon color") { pickColor("c_text", Cfg.D_TEXT, "Text & icon color") }
-        btn("Accent color") { pickColor("c_accent", Cfg.D_ACC, "Accent color") }
-        btn("Start page color") { pickColor("c_bg", Cfg.D_BG, "Start page color") }
-        btn("Set background image / GIF") { bgPicker.launch("image/*") }
-        btn("Remove background") { File(filesDir, "theme_bg").delete(); toast("Background removed") }
-        btn("Reset theme") {
+        // ---- Privacy ----
+        val privacy = card(col, "Privacy.exe")
+        sw(privacy, "Ad & tracker blocking", "adblock", true, "Restart the app to apply")
+        sw(privacy, "Clear history when app closes", "clear_exit", false)
+        pxBtn(privacy, "Clear history now") { Db(this).clear("history"); toast("History cleared") }
+
+        // ---- Bookmarks ----
+        val data = card(col, "Bookmarks.exe")
+        pxBtn(data, "Export bookmarks to Downloads") { exportBookmarks() }
+        pxBtn(data, "Import bookmarks (text file)") { importPicker.launch("text/plain") }
+
+        // ---- Themes ----
+        val themes = card(col, "Themes.exe")
+        label(themes, "One-tap looks")
+        for (pr in presets) {
+            pxBtn(themes, pr.name, pr.bar, pr.ink) {
+                p.edit().putInt("c_bar", pr.bar).putInt("c_text", pr.ink)
+                    .putInt("c_accent", pr.acc).putInt("c_bg", pr.bg).apply()
+                toast("${pr.name} applied")
+            }
+        }
+        label(themes, "Make your own")
+        pxBtn(themes, "Toolbar color") { pickColor("c_bar", Cfg.D_BAR, "Toolbar color") }
+        pxBtn(themes, "Text & icon color") { pickColor("c_text", Cfg.D_TEXT, "Text & icon color") }
+        pxBtn(themes, "Accent color") { pickColor("c_accent", Cfg.D_ACC, "Accent color") }
+        pxBtn(themes, "Start page color") { pickColor("c_bg", Cfg.D_BG, "Start page color") }
+        pxBtn(themes, "Set background image / GIF", CYAN) { bgPicker.launch("image/*") }
+        pxBtn(themes, "Back to the vaporwave background") {
+            File(filesDir, "theme_bg").delete(); toast("Background reset")
+        }
+        pxBtn(themes, "Reset all theme colors") {
             p.edit().remove("c_bar").remove("c_text").remove("c_accent").remove("c_bg").apply()
             File(filesDir, "theme_bg").delete(); toast("Theme reset")
         }
 
-        header("PRIVACY")
-        btn("Clear history") { Db(this).clear("history"); toast("History cleared") }
+        // ---- About ----
+        val about = card(col, "About.exe")
+        val ver = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "" }
+        about.addView(TextView(this).apply {
+            text = "K-web v$ver\nmade with \u2661 by Kihra\nVex \u00B7 Glitch \u00B7 Pixel \u00B7 Tempo"
+            textSize = 15f; setTextColor(INK); setPadding(0, dp(6), 0, 0)
+        })
     }
 
-    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
+    // ---------- cute building blocks ----------
+
+    private fun card(parent: LinearLayout, title: String): LinearLayout {
+        val d = dp(5)
+        val outer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val l = LayerDrawable(arrayOf(GradientDrawable().apply { setColor(0x665A32C8) }, box(CARD, BORDER, 3)))
+            l.setLayerInset(0, d, d, 0, 0)
+            l.setLayerInset(1, 0, 0, d, d)
+            background = l
+            setPadding(0, 0, d, d)
+            layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(18) }
+        }
+        val head = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(TITLE); setPadding(dp(10), dp(7), dp(8), dp(7))
+        }
+        head.addView(TextView(this).apply {
+            text = "\u2605 $title"; textSize = 16f; setTextColor(Color.WHITE)
+            layoutParams = LinearLayout.LayoutParams(0, WRAP, 1f)
+        })
+        head.addView(TextView(this).apply { text = "_  \u25A2  \u2715"; textSize = 16f; setTextColor(Color.WHITE) })
+        outer.addView(head)
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(8), dp(14), dp(14))
+        }
+        outer.addView(body)
+        parent.addView(outer)
+        return body
+    }
+
+    private fun label(parent: LinearLayout, t: String) {
+        parent.addView(TextView(this).apply {
+            text = t; textSize = 14f; setTextColor(SOFT); setPadding(0, dp(12), 0, dp(2))
+        })
+    }
+
+    private fun sw(parent: LinearLayout, label: String, key: String, def: Boolean, note: String? = null) {
+        val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+        parent.addView(SwitchCompat(this).apply {
+            text = label; textSize = 15f; setTextColor(INK)
+            isChecked = p.getBoolean(key, def)
+            setPadding(0, dp(10), 0, dp(10))
+            thumbTintList = ColorStateList(states, intArrayOf(0xFFFF7ED8.toInt(), 0xFFB9A6D9.toInt()))
+            trackTintList = ColorStateList(states, intArrayOf(0xFFFFC4EE.toInt(), 0xFFE3D6F2.toInt()))
+            setOnCheckedChangeListener { _, c ->
+                p.edit().putBoolean(key, c).apply()
+                if (note != null) toast(note)
+            }
+        })
+    }
+
+    private fun pxBtn(parent: LinearLayout, label: String, fill: Int = PINK, ink: Int = INK, onClick: () -> Unit) {
+        parent.addView(Button(this).apply {
+            text = label; isAllCaps = false; textSize = 15f; setTextColor(ink)
+            background = StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_pressed), box(CYAN, ink))
+                addState(intArrayOf(), box(fill, ink))
+            }
+            stateListAnimator = null
+            setOnClickListener { onClick() }
+            layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) }
+        })
+    }
+
+    // ---------- data ----------
 
     private fun importBookmarks(uri: Uri) {
         try {
@@ -149,7 +274,7 @@ class SettingsActivity : AppCompatActivity() {
             val tmp = File(filesDir, "theme_bg.tmp")
             contentResolver.openInputStream(uri)?.use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
             Files.move(tmp.toPath(), File(filesDir, "theme_bg").toPath(), StandardCopyOption.REPLACE_EXISTING)
-            toast("Background set")
+            toast("Background set \u2661")
         } catch (e: Exception) { toast("Could not use that file") }
     }
 
@@ -159,13 +284,15 @@ class SettingsActivity : AppCompatActivity() {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 24, 48, 0) }
         val prev = View(this).apply {
             setBackgroundColor(cur)
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 120)
+            layoutParams = LinearLayout.LayoutParams(MATCH, 120)
         }
         box.addView(prev)
+        val pink = ColorStateList.valueOf(0xFFFF7ED8.toInt())
         for ((i, n) in listOf("Red", "Green", "Blue").withIndex()) {
-            box.addView(TextView(this).apply { text = n; setPadding(0, 16, 0, 0) })
+            box.addView(TextView(this).apply { text = n; setTextColor(INK); setPadding(0, 16, 0, 0) })
             box.addView(SeekBar(this).apply {
                 max = 255; progress = rgb[i]
+                progressTintList = pink; thumbTintList = pink
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                     override fun onProgressChanged(s: SeekBar?, v: Int, u: Boolean) {
                         rgb[i] = v; prev.setBackgroundColor(Color.rgb(rgb[0], rgb[1], rgb[2]))

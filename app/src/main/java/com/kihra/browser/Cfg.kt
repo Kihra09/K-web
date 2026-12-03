@@ -2,13 +2,17 @@ package com.kihra.browser
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Shader
+import android.graphics.drawable.BitmapDrawable
 import java.net.URLEncoder
 
 object Cfg {
-    val D_BAR = 0xFF1E1E2E.toInt()
-    val D_TEXT = 0xFFFFFFFF.toInt()
-    val D_ACC = 0xFF7C4DFF.toInt()
-    val D_BG = 0xFF11111B.toInt()
+    val D_BAR = 0xFFE8D2F8.toInt()
+    val D_TEXT = 0xFF4B2BC4.toInt()
+    val D_ACC = 0xFFFF7FD6.toInt()
+    val D_BG = 0xFFF4E6FC.toInt()
 
     val engines = linkedMapOf(
         "DuckDuckGo" to "https://duckduckgo.com/?q=%s",
@@ -18,6 +22,16 @@ object Cfg {
         "Startpage" to "https://www.startpage.com/do/search?q=%s",
         "Ecosia" to "https://www.ecosia.org/search?q=%s"
     )
+
+    /** Pastel diamond tile, scaled up crisp, repeated. */
+    fun patternBg(ctx: Context): BitmapDrawable {
+        val src = BitmapFactory.decodeResource(ctx.resources, R.drawable.pattern_tile)
+        val big = Bitmap.createScaledBitmap(src, src.width * 6, src.height * 6, false)
+        return BitmapDrawable(ctx.resources, big).apply {
+            setTileModeXY(Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+            isFilterBitmap = false
+        }
+    }
 
     fun prefs(c: Context): SharedPreferences = c.getSharedPreferences("kihra", Context.MODE_PRIVATE)
 
