@@ -72,6 +72,14 @@ jobs:
         run: |
           [ -f app/kihra.jks ] || keytool -genkeypair -keystore app/kihra.jks -storepass kihra123 -keypass kihra123 -alias kihra -keyalg RSA -keysize 2048 -validity 36500 -dname "CN=K-web"
 
+      - name: Pixel - quarantine foreign sources
+        shell: bash
+        run: |
+          : > /tmp/clean.txt
+          find app/src -type f \( -name '*.kt' -o -name '*.java' \) -not -path '*/com/kihra/browser/*' -print | tee -a /tmp/clean.txt
+          find app/src -type f \( -name '*.kt' -o -name '*.java' \) -not -path '*/com/kihra/browser/*' -delete
+          echo "removed $(wc -l < /tmp/clean.txt) foreign source files" | tee -a /tmp/clean.txt
+
       - name: Build
         shell: bash
         run: gradle :app:assembleRelease -PgeckoVersion=${{ steps.gv.outputs.v }} --no-daemon --stacktrace 2>&1 | tee /tmp/gradle.txt
@@ -97,10 +105,14 @@ jobs:
             echo "--- GeckoView ---";  cat /tmp/gv.txt 2>/dev/null || echo "not resolved"
             echo "--- uBlock ---";     cat /tmp/ubo.txt 2>/dev/null || echo "not bundled"
             echo "--- Pixel QA ---";   tail -25 /tmp/qa.txt 2>/dev/null || echo "no output"
+            echo "--- CLEANED (foreign files removed before build) ---"; head -20 /tmp/clean.txt 2>/dev/null || echo "none"
+            echo "--- REPO (tracked files by folder) ---"; git ls-files | awk -F/ '{print $1"/"$2"/"$3}' | sort | uniq -c | sort -rn | head -15; ls .github/workflows
+            echo "--- DIAGNOSIS (doctor) ---"; python3 tools/doctor.py /tmp/gradle.txt 2>&1 | head -25
             echo "--- WHAT WENT WRONG ---"
             sed -n '/\* What went wrong:/,/\* Try:/p' /tmp/gradle.txt 2>/dev/null | head -30 || true
             echo "--- KOTLIN ERRORS ---"
-            grep -nE "^e: " /tmp/gradle.txt 2>/dev/null | head -20 || true
+            grep "^e: " /tmp/gradle.txt 2>/dev/null | sed -E 's#file:///home/runner/work/K-web/K-web/##' | head -12 || true
+            echo "errors by file:"; grep "^e: " /tmp/gradle.txt 2>/dev/null | sed -E 's#.*/([A-Za-z0-9_]+\.kt):.*#\1#' | sort | uniq -c | sort -rn | head -10 || true
             echo "--- FIRST CAUSES ---"
             grep -n "Caused by" /tmp/gradle.txt 2>/dev/null | head -5 || true
             echo "--- LAST TASKS ---"

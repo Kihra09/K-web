@@ -1,5 +1,11 @@
 # K-web changelog (Tempo)
 
+## update9 - v1.8.0
+- Glitch: ROOT CAUSE from log: repo also contains files of another project (com/remaster/wrestling, libGDX) under app/src/main/kotlin; every error was in those files, none in K-web code
+- Glitch: CI now removes foreign sources before building; tools/doctor.py diagnoses known failures and is printed in every log; log also lists repo contents
+- Pixel: qa.py flags foreign source files
+- Vex: "Reopen closed tab" in the menu
+
 ## update8 - v1.7.0
 - Glitch: build reached the Kotlin compiler. Log showed Kotlin 2.1.0 can't read stdlib 2.4.21 (pulled in by GeckoView/androidx) -> Kotlin plugin now 2.4.21, kotlinOptions replaced by compilerOptions
 - Vex: long-press the tab counter for a new private tab; import bookmarks from a text file; share text/links to K-web from other apps

@@ -34,6 +34,11 @@ for a in re.findall(r'android:name="\.(\w+)"', manifest):
         problems.append(f"manifest activity .{a} has no .kt file")
 
 checks += 1
+for f in (root / "app/src").rglob("*"):
+    if f.suffix in (".kt", ".java") and "com/kihra/browser" not in f.as_posix():
+        problems.append(f"foreign source file: {f.relative_to(root)}")
+
+checks += 1
 gradle = (root / "app/build.gradle.kts").read_text(encoding="utf-8")
 if "kotlinOptions" in gradle:
     problems.append("app/build.gradle.kts uses removed kotlinOptions DSL")

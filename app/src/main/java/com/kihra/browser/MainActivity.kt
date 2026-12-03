@@ -90,6 +90,7 @@ class MainActivity : AppCompatActivity() {
 
     private val handler = Handler(Looper.getMainLooper())
     private val tabs = mutableListOf<Tab>()
+    private val closed = ArrayDeque<String>()
     private var cur: Tab? = null
     private var fullscreen = false
     private var pendingPrompt: PromptDelegate.FilePrompt? = null
@@ -276,6 +277,7 @@ class MainActivity : AppCompatActivity() {
         val idx = tabs.indexOf(t)
         if (idx < 0) return
         tabs.removeAt(idx)
+        if (!t.private && t.url.isNotEmpty()) { closed.addLast(t.url); if (closed.size > 10) closed.removeFirst() }
         if (tabs.isEmpty()) newTab(false)
         else if (cur === t) select(tabs[minOf(idx, tabs.size - 1)])
         t.session.close()
@@ -663,6 +665,7 @@ class MainActivity : AppCompatActivity() {
         m.menu.add(0, 10, 0, "Find in page")
         m.menu.add(0, 11, 0, "Copy link")
         m.menu.add(0, 12, 0, "Paste & go")
+        m.menu.add(0, 13, 0, "Reopen closed tab")
         m.menu.add(0, 9, 0, "Settings")
         m.setOnMenuItemClickListener {
             when (it.itemId) {
@@ -678,6 +681,7 @@ class MainActivity : AppCompatActivity() {
                 10 -> openFind()
                 11 -> cur?.takeIf { c -> c.url.isNotEmpty() }?.let { c -> copy(c.url) }
                 12 -> pasteAndGo()
+                13 -> closed.removeLastOrNull()?.let { u -> newTab(false, u) } ?: toast("No closed tabs")
             }
             true
         }
