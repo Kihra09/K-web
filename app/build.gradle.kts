@@ -17,8 +17,8 @@ android {
         applicationId = "com.kweb.browser"
         minSdk = 29
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 4
+        versionName = "1.3.0"
         ndk { abiFilters += "arm64-v8a" }
     }
 

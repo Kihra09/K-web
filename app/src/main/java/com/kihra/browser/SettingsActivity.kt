@@ -55,6 +55,7 @@ class SettingsActivity : AppCompatActivity() {
         header("GENERAL")
         sw("Address bar at bottom", "bar_bottom", false)
         sw("Ad & tracker blocking", "adblock", true, "Restart the app to apply")
+        sw("Keep screen on", "keep_on", false)
         col.addView(TextView(this).apply { text = "Search engine"; setPadding(0, 24, 0, 0) })
         val names = Cfg.engines.keys.toList()
         col.addView(Spinner(this).apply {

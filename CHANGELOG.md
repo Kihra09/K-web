@@ -1,5 +1,13 @@
 # K-web changelog (Tempo)
 
+## update4 - v1.3.0
+- Vex: "Keep screen on" setting
+- Glitch: workflow no longer depends on setup-android/setup-gradle actions; log now lists every step result
+
+## update3 - v1.2.0
+- Vex: menu gets "Copy link" and "Paste & go"
+- Pixel: qa.py still clean
+
 ## update2 - v1.1.0
 - Vex: start-page speed dial (your first 5 bookmarks as tiles)
 - Glitch: build log (build-log.txt on branch `build-log`, run summary, K-web-logs artifact)

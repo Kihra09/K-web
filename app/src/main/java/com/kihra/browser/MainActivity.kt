@@ -25,6 +25,7 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.webkit.URLUtil
 import android.widget.BaseAdapter
@@ -214,6 +215,8 @@ class MainActivity : AppCompatActivity() {
         placeBar()
         applyTheme(true)
         refreshDial()
+        if (p.getBoolean("keep_on", false)) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
     override fun onPause() {
@@ -582,6 +585,12 @@ class MainActivity : AppCompatActivity() {
         startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
     }
 
+    private fun pasteAndGo() {
+        val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+        val txt = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()
+        if (txt.isNullOrBlank()) toast("Clipboard is empty") else go(txt)
+    }
+
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
 
     // ---------- dialogs ----------
@@ -633,6 +642,8 @@ class MainActivity : AppCompatActivity() {
         m.menu.add(0, 7, 0, "Desktop site").apply { isCheckable = true; isChecked = t?.desktop == true }
         m.menu.add(0, 8, 0, "Share page")
         m.menu.add(0, 10, 0, "Find in page")
+        m.menu.add(0, 11, 0, "Copy link")
+        m.menu.add(0, 12, 0, "Paste & go")
         m.menu.add(0, 9, 0, "Settings")
         m.setOnMenuItemClickListener {
             when (it.itemId) {
@@ -646,6 +657,8 @@ class MainActivity : AppCompatActivity() {
                 8 -> cur?.takeIf { c -> c.url.isNotEmpty() }?.let { c -> share(c.url) }
                 9 -> startActivity(Intent(this, SettingsActivity::class.java))
                 10 -> openFind()
+                11 -> cur?.takeIf { c -> c.url.isNotEmpty() }?.let { c -> copy(c.url) }
+                12 -> pasteAndGo()
             }
             true
         }
