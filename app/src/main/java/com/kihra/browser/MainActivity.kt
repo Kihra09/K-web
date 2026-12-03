@@ -157,7 +157,7 @@ class MainActivity : AppCompatActivity() {
         barTexts = listOf(urlField, tabsBtn, backBtn, fwdBtn, reloadBtn, starBtn, menuBtn, newTabBtn)
 
         urlField.setOnEditorActionListener { _, _, _ -> go(urlField.text.toString()); true }
-        urlField.setOnFocusChangeListener { _, f -> if (!f) refreshUrlText() }
+        urlField.setOnFocusChangeListener { _, f -> if (f) urlField.setText(cur?.url ?: "") else refreshUrlText() }
         startSearch.setOnEditorActionListener { v, _, _ -> go(v.text.toString()); v.text = ""; true }
         backBtn.setOnClickListener { cur?.session?.goBack() }
         fwdBtn.setOnClickListener { cur?.session?.goForward() }
@@ -215,6 +215,7 @@ class MainActivity : AppCompatActivity() {
         placeBar()
         applyTheme(true)
         refreshDial()
+        refreshUrlText()
         if (p.getBoolean("keep_on", false)) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
@@ -695,7 +696,12 @@ class MainActivity : AppCompatActivity() {
         } else c.show(WindowInsetsCompat.Type.systemBars())
     }
 
-    private fun refreshUrlText() { if (!urlField.hasFocus()) urlField.setText(cur?.url ?: "") }
+    private fun refreshUrlText() {
+        if (urlField.hasFocus()) return
+        val u = cur?.url ?: ""
+        val shown = if (p.getBoolean("host_only", false) && u.startsWith("http")) (Uri.parse(u).host ?: u).removePrefix("www.") else u
+        urlField.setText(shown)
+    }
 
     private fun refreshUi() {
         val t = cur ?: return

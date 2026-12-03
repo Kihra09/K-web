@@ -10,6 +10,7 @@ on:
         default: ""
 permissions:
   contents: write
+  actions: read
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -38,7 +39,10 @@ jobs:
         shell: bash
         run: |
           echo "ANDROID_HOME=$ANDROID_HOME" | tee -a /tmp/tools.txt
-          yes | sdkmanager --licenses > /tmp/lic.txt 2>&1 || true
+          SDKM=$(command -v sdkmanager || echo "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager")
+          yes | "$SDKM" --licenses > /tmp/lic.txt 2>&1 || true
+          sudo mkdir -p "$ANDROID_HOME/licenses"
+          printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee\nd56f5187479451eabf01fb78af6dfcb131a6481e\n8933bad161af4178b1185d1a37fbf41ea5269c55\n" | sudo tee -a "$ANDROID_HOME/licenses/android-sdk-license" > /dev/null
           tail -2 /tmp/lic.txt | tee -a /tmp/tools.txt
 
       - name: Resolve GeckoView version

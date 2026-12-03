@@ -57,6 +57,7 @@ class SettingsActivity : AppCompatActivity() {
         sw("Ad & tracker blocking", "adblock", true, "Restart the app to apply")
         sw("Keep screen on", "keep_on", false)
         sw("Clear history when app closes", "clear_exit", false)
+        sw("Show only the site name in the address bar", "host_only", false)
         col.addView(TextView(this).apply { text = "Search engine"; setPadding(0, 24, 0, 0) })
         val names = Cfg.engines.keys.toList()
         col.addView(Spinner(this).apply {
@@ -83,6 +84,11 @@ class SettingsActivity : AppCompatActivity() {
                 .setNegativeButton("Cancel", null).show()
         }
 
+        btn("Set K-web as default browser") {
+            startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+        }
+        btn("Export bookmarks to Downloads") { exportBookmarks() }
+
         header("THEME")
         btn("Toolbar color") { pickColor("c_bar", Cfg.D_BAR, "Toolbar color") }
         btn("Text & icon color") { pickColor("c_text", Cfg.D_TEXT, "Text & icon color") }
@@ -100,6 +106,23 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
+
+    private fun exportBookmarks() {
+        val rows = Db(this).list("bookmarks")
+        if (rows.isEmpty()) { toast("No bookmarks to export"); return }
+        try {
+            val cv = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Downloads.DISPLAY_NAME, "K-web-bookmarks.txt")
+                put(android.provider.MediaStore.Downloads.MIME_TYPE, "text/plain")
+                put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS)
+            }
+            val uri = contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv)!!
+            contentResolver.openOutputStream(uri)!!.use { o ->
+                o.write(rows.joinToString("\n\n") { (u, t) -> t.ifEmpty { u } + "\n" + u }.toByteArray())
+            }
+            toast("Saved K-web-bookmarks.txt to Downloads")
+        } catch (e: Exception) { toast("Export failed") }
+    }
 
     private fun saveBg(uri: Uri) {
         try {

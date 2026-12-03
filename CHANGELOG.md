@@ -1,5 +1,10 @@
 # K-web changelog (Tempo)
 
+## update7 - v1.6.0
+- Glitch: ROOT CAUSE of failed build found in the log: GeckoView 161 + androidx.core 1.19 declare compileSdk 37 / AGP 9.1 in AAR metadata; that check is now skipped
+- Glitch: SDK licenses fixed, step list in log fixed (actions: read)
+- Vex: "show only site name" address bar option, export bookmarks to Downloads, default-browser shortcut
+
 ## update6 - v1.5.0
 - Vex: custom homepage for new tabs (Settings > Homepage)
 - Glitch: downloadable K-web-build-log artifact on every run (success or fail)
