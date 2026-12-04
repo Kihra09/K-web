@@ -1,7 +1,10 @@
 package com.kihra.browser
 
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.os.Environment
+import android.provider.MediaStore
 import androidx.core.content.ContextCompat
 import java.io.InputStream
 import java.util.concurrent.ConcurrentHashMap
@@ -22,6 +25,25 @@ object DownloadHub {
         if (stream != null) streams[id] = stream
         send(ctx, DownloadService.ACT_START, id)
         return id
+    }
+
+    /** Writes a finished stream (e.g. a PDF) straight into the Downloads folder. */
+    fun saveStream(ctx: Context, name: String, mime: String, input: InputStream): Boolean {
+        return try {
+            val cv = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, name)
+                put(MediaStore.Downloads.MIME_TYPE, mime)
+                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val uri = ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv) ?: return false
+            val out = ctx.contentResolver.openOutputStream(uri) ?: return false
+            out.use { o -> input.use { it.copyTo(o) } }
+            cv.clear()
+            cv.put(MediaStore.Downloads.IS_PENDING, 0)
+            ctx.contentResolver.update(uri, cv, null, null)
+            true
+        } catch (e: Exception) { false }
     }
 
     fun send(ctx: Context, action: String, id: Long = -1L) {

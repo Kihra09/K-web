@@ -1,5 +1,14 @@
 # K-web changelog (Tempo)
 
+## update13 - v1.12.0
+- Vex: K-web.exe window chrome. Desktop wallpaper edges, framed window with big top buttons: minimize (sends app to background), fullscreen (removes frame, wallpaper, taskbar; restore button top-right), exit
+- Vex: bottom taskbar like a desktop: START button (opens the menu), every open tab as a taskbar button (tap switch, long-press close), clock
+- Vex: themed HTTPS-only warning with "Continue anyway"; themed error page for unreachable / untrusted sites
+- Vex: address bar: no select-all on tap, cursor at end, clear button, lock/heart indicator, bookmark + history suggestions
+- Vex: tabs grid with thumbnails and pinned tabs; per-site permission memory + Sites.exe; pop-up blocker; save page as PDF; text size; autofill via phone service; Chrome/Firefox bookmark import; home-screen search widget; picture-in-picture for fullscreen video
+- Glitch: crash reports saved on the phone with a share button
+- New APIs to watch in the log: onLoadRequest, onLoadError, WebRequestError, capturePixels, saveAsPdf, setAutofillEnabled, setFontSizeFactor
+
 ## update12 - v1.11.0
 - Vex: Kuu.exe is now a permanent, draggable window (position remembered), tap to pet (levels: stranger > friend > bestie > soulmate), pencil button to chat with scripted replies written by Kihra, minimize button, angry when 8+ tabs, nervous at 6, calm again at 5; she can only be removed in Settings or by "No thanks" at first launch
 - Vex: real download manager. Data goes to a private .part file and only appears in Downloads when complete; after signal loss it auto-resumes with HTTP Range requests; pause/resume/cancel/retry, progress, speed, ETA, notifications, Wi-Fi-only option, restart recovery; new Downloads.exe screen

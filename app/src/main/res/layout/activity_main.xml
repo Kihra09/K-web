@@ -1,7 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical">
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/desktop"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+
+    <ImageView android:id="@+id/desktopBg"
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:scaleType="centerCrop" android:src="@drawable/bg_vapor" />
+
+    <LinearLayout android:id="@+id/windowFrame"
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:layout_margin="8dp" android:orientation="vertical">
+
+        <LinearLayout android:id="@+id/winTitleBar"
+            android:layout_width="match_parent" android:layout_height="48dp"
+            android:gravity="center_vertical" android:orientation="horizontal"
+            android:paddingStart="10dp" android:paddingEnd="6dp">
+            <TextView android:id="@+id/winTitle"
+                android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:text="★ K-web.exe" android:textSize="17sp" />
+            <TextView android:id="@+id/winMin"
+                android:layout_width="54dp" android:layout_height="40dp"
+                android:layout_marginEnd="6dp" android:gravity="center"
+                android:text="_" android:textSize="22sp" />
+            <TextView android:id="@+id/winMax"
+                android:layout_width="54dp" android:layout_height="40dp"
+                android:layout_marginEnd="6dp" android:gravity="center"
+                android:text="▢" android:textSize="22sp" />
+            <TextView android:id="@+id/winClose"
+                android:layout_width="54dp" android:layout_height="40dp"
+                android:gravity="center" android:text="✕" android:textSize="22sp" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/appRoot"
+            android:layout_width="match_parent" android:layout_height="0dp"
+            android:layout_weight="1" android:orientation="vertical">
+
 
     <FrameLayout android:id="@+id/topSlot"
         android:layout_width="match_parent" android:layout_height="wrap_content" />
@@ -74,6 +107,88 @@
         <View android:id="@+id/scan"
             android:layout_width="match_parent" android:layout_height="match_parent"
             android:visibility="gone" />
+
+        <LinearLayout android:id="@+id/sugBox"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_gravity="top" android:orientation="vertical" android:visibility="gone" />
+
+        <FrameLayout android:id="@+id/warnPage"
+            android:layout_width="match_parent" android:layout_height="match_parent"
+            android:background="#CC120A2A" android:clickable="true" android:visibility="gone">
+            <LinearLayout android:id="@+id/warnCard"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_gravity="center" android:layout_margin="20dp"
+                android:orientation="vertical">
+                <LinearLayout android:id="@+id/warnTitleBar"
+                    android:layout_width="match_parent" android:layout_height="36dp"
+                    android:gravity="center_vertical" android:orientation="horizontal"
+                    android:paddingStart="10dp" android:paddingEnd="8dp">
+                    <TextView android:id="@+id/warnTitle"
+                        android:layout_width="0dp" android:layout_height="wrap_content"
+                        android:layout_weight="1" android:text="⚠ Warning.exe" android:textSize="16sp" />
+                    <TextView android:id="@+id/warnCtl"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="_  ▢  ✕" android:textSize="16sp" />
+                </LinearLayout>
+                <LinearLayout
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="vertical" android:padding="18dp">
+                    <TextView android:id="@+id/warnHead"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:gravity="center" android:text="This site isn't secure"
+                        android:textSize="22sp" />
+                    <TextView android:id="@+id/warnMsg"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp" android:gravity="center"
+                        android:text="It uses plain http, so anyone on the network could read what you send, like passwords. K-web stopped before opening it ♡"
+                        android:textSize="14sp" />
+                    <TextView android:id="@+id/warnHost"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp" android:gravity="center" android:textSize="12sp" />
+                    <TextView android:id="@+id/warnBack"
+                        android:layout_width="match_parent" android:layout_height="52dp"
+                        android:layout_marginTop="16dp" android:gravity="center"
+                        android:text="Take me back ♡" android:textSize="16sp" />
+                    <TextView android:id="@+id/warnGo"
+                        android:layout_width="match_parent" android:layout_height="52dp"
+                        android:layout_marginTop="10dp" android:gravity="center"
+                        android:text="Continue anyway" android:textSize="16sp" />
+                </LinearLayout>
+            </LinearLayout>
+        </FrameLayout>
+
+        <FrameLayout android:id="@+id/tabsPanel"
+            android:layout_width="match_parent" android:layout_height="match_parent"
+            android:clickable="true" android:visibility="gone">
+            <LinearLayout android:id="@+id/tabsCard"
+                android:layout_width="match_parent" android:layout_height="match_parent"
+                android:layout_margin="10dp" android:orientation="vertical">
+                <LinearLayout android:id="@+id/tabsHead"
+                    android:layout_width="match_parent" android:layout_height="46dp"
+                    android:gravity="center_vertical" android:orientation="horizontal"
+                    android:paddingStart="10dp" android:paddingEnd="6dp">
+                    <TextView android:id="@+id/tabsTitle"
+                        android:layout_width="0dp" android:layout_height="wrap_content"
+                        android:layout_weight="1" android:text="★ Tabs.exe" android:textSize="16sp" />
+                    <TextView android:id="@+id/tabsNewBtn"
+                        android:layout_width="48dp" android:layout_height="38dp"
+                        android:layout_marginEnd="6dp" android:gravity="center"
+                        android:text="＋" android:textSize="20sp" />
+                    <TextView android:id="@+id/tabsPrivBtn"
+                        android:layout_width="48dp" android:layout_height="38dp"
+                        android:layout_marginEnd="6dp" android:gravity="center"
+                        android:text="☾" android:textSize="20sp" />
+                    <TextView android:id="@+id/tabsCloseBtn"
+                        android:layout_width="48dp" android:layout_height="38dp"
+                        android:gravity="center" android:text="✕" android:textSize="20sp" />
+                </LinearLayout>
+                <GridView android:id="@+id/tabsGrid"
+                    android:layout_width="match_parent" android:layout_height="0dp"
+                    android:layout_weight="1" android:clipToPadding="false"
+                    android:horizontalSpacing="10dp" android:numColumns="2"
+                    android:padding="10dp" android:verticalSpacing="10dp" />
+            </LinearLayout>
+        </FrameLayout>
 
         <LinearLayout android:id="@+id/kuuWin"
             android:layout_width="wrap_content" android:layout_height="wrap_content"
@@ -158,4 +273,36 @@
 
     <FrameLayout android:id="@+id/bottomSlot"
         android:layout_width="match_parent" android:layout_height="wrap_content" />
-</LinearLayout>
+
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/taskbar"
+        android:layout_width="match_parent" android:layout_height="46dp"
+        android:layout_gravity="bottom" android:gravity="center_vertical"
+        android:orientation="horizontal" android:layout_marginStart="2dp"
+        android:layout_marginEnd="2dp" android:layout_marginBottom="2dp">
+        <TextView android:id="@+id/tbStart"
+            android:layout_width="wrap_content" android:layout_height="match_parent"
+            android:layout_margin="4dp" android:gravity="center"
+            android:paddingStart="12dp" android:paddingEnd="12dp"
+            android:text="★ START" android:textSize="15sp" />
+        <HorizontalScrollView
+            android:layout_width="0dp" android:layout_height="match_parent"
+            android:layout_weight="1" android:scrollbars="none">
+            <LinearLayout android:id="@+id/tbTabs"
+                android:layout_width="wrap_content" android:layout_height="match_parent"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
+        <TextView android:id="@+id/tbClock"
+            android:layout_width="wrap_content" android:layout_height="match_parent"
+            android:gravity="center" android:paddingStart="10dp" android:paddingEnd="10dp"
+            android:textSize="14sp" />
+    </LinearLayout>
+
+    <TextView android:id="@+id/fsRestore"
+        android:layout_width="56dp" android:layout_height="46dp"
+        android:layout_gravity="top|end" android:layout_margin="10dp"
+        android:gravity="center" android:text="❐" android:textSize="22sp"
+        android:visibility="gone" />
+</FrameLayout>

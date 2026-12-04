@@ -11,5 +11,7 @@ class Tab(val session: GeckoSession, val private: Boolean) {
     var canFwd = false
     var desktop = false
     var scrollY = 0
+    var pinned = false
+    var thumb: android.graphics.Bitmap? = null
     fun label(): String = title.ifEmpty { url.ifEmpty { "New tab" } }
 }

@@ -14,12 +14,20 @@ class PullFrame @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = n
     var onPull: (Float) -> Unit = {}
     var exclude: View? = null
     private var blocked = false
+    @Volatile var lastTouch = 0L
 
     private var startY = 0f
     private var startX = 0f
     private var pulling = false
     private val slop = ViewConfiguration.get(ctx).scaledTouchSlop
     private val trigger = 110f * ctx.resources.displayMetrics.density
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN || ev.actionMasked == MotionEvent.ACTION_UP) {
+            lastTouch = android.os.SystemClock.uptimeMillis()
+        }
+        return super.dispatchTouchEvent(ev)
+    }
 
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
         when (ev.actionMasked) {

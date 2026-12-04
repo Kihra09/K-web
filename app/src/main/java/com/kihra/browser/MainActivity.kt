@@ -21,7 +21,14 @@ import android.app.role.RoleManager
 import android.graphics.Bitmap
 import android.graphics.Shader
 import android.graphics.drawable.BitmapDrawable
+import android.content.res.Configuration
 import android.os.Build
+import android.os.SystemClock
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import org.mozilla.geckoview.AllowOrDeny
+import org.mozilla.geckoview.WebRequestError
 import android.view.GestureDetector
 import android.view.MotionEvent
 import androidx.core.content.ContextCompat
@@ -101,6 +108,43 @@ class MainActivity : AppCompatActivity() {
     private lateinit var scan: View
     private lateinit var sfx: Sfx
     private lateinit var kuu: Kuu
+    private lateinit var desktopBg: ImageView
+    private lateinit var windowFrame: LinearLayout
+    private lateinit var winTitleBar: LinearLayout
+    private lateinit var winTitle: TextView
+    private lateinit var winMin: TextView
+    private lateinit var winMax: TextView
+    private lateinit var winClose: TextView
+    private lateinit var fsRestore: TextView
+    private lateinit var taskbar: LinearLayout
+    private lateinit var tbStart: TextView
+    private lateinit var tbTabs: LinearLayout
+    private lateinit var tbClock: TextView
+    private lateinit var urlBox: LinearLayout
+    private lateinit var urlLock: TextView
+    private lateinit var urlClear: TextView
+    private lateinit var sugBox: LinearLayout
+    private lateinit var warnPage: FrameLayout
+    private lateinit var warnCard: LinearLayout
+    private lateinit var warnTitleBar: LinearLayout
+    private lateinit var warnTitle: TextView
+    private lateinit var warnCtl: TextView
+    private lateinit var warnHead: TextView
+    private lateinit var warnMsg: TextView
+    private lateinit var warnHost: TextView
+    private lateinit var warnBack: TextView
+    private lateinit var warnGo: TextView
+    private lateinit var tabsPanel: TabsPanel
+    private var winFull = false
+    private var inPip = false
+    private var suppressSug = false
+    private val httpOk = mutableSetOf<String>()
+    private var warnTab: Tab? = null
+    private var warnUrl = ""
+    private var tbSig = ""
+    private val clockTick = object : Runnable {
+        override fun run() { updateClock(); handler.postDelayed(this, 20000) }
+    }
     private var blocked = 0
     private val roleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
     private lateinit var findField: EditText
@@ -168,10 +212,42 @@ class MainActivity : AppCompatActivity() {
         tint = findViewById(R.id.tint)
         scan = findViewById(R.id.scan)
         sfx = Sfx(this)
+        desktopBg = findViewById(R.id.desktopBg)
+        windowFrame = findViewById(R.id.windowFrame)
+        winTitleBar = findViewById(R.id.winTitleBar)
+        winTitle = findViewById(R.id.winTitle)
+        winMin = findViewById(R.id.winMin)
+        winMax = findViewById(R.id.winMax)
+        winClose = findViewById(R.id.winClose)
+        fsRestore = findViewById(R.id.fsRestore)
+        taskbar = findViewById(R.id.taskbar)
+        tbStart = findViewById(R.id.tbStart)
+        tbTabs = findViewById(R.id.tbTabs)
+        tbClock = findViewById(R.id.tbClock)
+        sugBox = findViewById(R.id.sugBox)
+        warnPage = findViewById(R.id.warnPage)
+        warnCard = findViewById(R.id.warnCard)
+        warnTitleBar = findViewById(R.id.warnTitleBar)
+        warnTitle = findViewById(R.id.warnTitle)
+        warnCtl = findViewById(R.id.warnCtl)
+        warnHead = findViewById(R.id.warnHead)
+        warnMsg = findViewById(R.id.warnMsg)
+        warnHost = findViewById(R.id.warnHost)
+        warnBack = findViewById(R.id.warnBack)
+        warnGo = findViewById(R.id.warnGo)
+        winFull = p.getBoolean("win_full", false)
+        gecko.setAutofillEnabled(true)
         blocked = p.getInt("blocked", 0)
         kuu = Kuu(this, pullFrame, p, sfx, { KuuStats(tabs.size, blocked) }, { a -> kuuAction(a) })
         kuu.start()
         pullFrame.exclude = findViewById(R.id.kuuWin)
+        tabsPanel = TabsPanel(
+            this, pullFrame, { tabs }, { cur },
+            { intArrayOf(p.getInt("c_text", Cfg.D_TEXT), p.getInt("c_bar", Cfg.D_BAR), p.getInt("c_bg", Cfg.D_BG)) },
+            { t, done -> captureThumb(t, done) },
+            { t -> select(t) }, { t -> requestClose(t) }, { priv -> newTab(priv) }
+        )
+        tabsPanel.start()
         scan.background = scanDrawable()
         pullHint.background = pixelBox(0xF2FFFFFF.toInt(), 0xFF4B2BC4.toInt(), 2)
         pullHint.setTextColor(0xFF4B2BC4.toInt())
@@ -195,6 +271,9 @@ class MainActivity : AppCompatActivity() {
 
         bar = layoutInflater.inflate(R.layout.bar, null) as LinearLayout
         urlField = bar.findViewById(R.id.urlField)
+        urlBox = bar.findViewById(R.id.urlBox)
+        urlLock = bar.findViewById(R.id.urlLock)
+        urlClear = bar.findViewById(R.id.urlClear)
         tabsBtn = bar.findViewById(R.id.tabsBtn)
         backBtn = bar.findViewById(R.id.backBtn)
         fwdBtn = bar.findViewById(R.id.fwdBtn)
@@ -202,10 +281,33 @@ class MainActivity : AppCompatActivity() {
         starBtn = bar.findViewById(R.id.starBtn)
         val menuBtn = bar.findViewById<Button>(R.id.menuBtn)
         val newTabBtn = bar.findViewById<Button>(R.id.newTabBtn)
-        barTexts = listOf(urlField, tabsBtn, backBtn, fwdBtn, reloadBtn, starBtn, menuBtn, newTabBtn)
+        barTexts = listOf(urlField, urlLock, urlClear, tabsBtn, backBtn, fwdBtn, reloadBtn, starBtn, menuBtn, newTabBtn)
 
         urlField.setOnEditorActionListener { _, _, _ -> go(urlField.text.toString()); true }
-        urlField.setOnFocusChangeListener { _, f -> if (f) urlField.setText(cur?.url ?: "") else refreshUrlText() }
+        urlField.setOnFocusChangeListener { _, f ->
+            urlClear.visibility = if (f) View.VISIBLE else View.GONE
+            if (f) {
+                // normal-browser behaviour: nothing highlighted, cursor goes to the END so you can keep editing the address
+                val full = cur?.url ?: ""
+                if (urlField.text.toString() != full) {
+                    suppressSug = true
+                    urlField.setText(full)
+                    suppressSug = false
+                }
+                urlField.setSelection(urlField.text.length)
+            } else {
+                hideSuggestions()
+                refreshUrlText()
+            }
+        }
+        urlClear.setOnClickListener { urlField.setText(""); urlField.requestFocus() }
+        urlField.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                if (!suppressSug && urlField.hasFocus()) showSuggestions(s?.toString() ?: "")
+            }
+        })
         startSearch.setOnEditorActionListener { v, _, _ -> go(v.text.toString()); v.text = ""; true }
         backBtn.setOnClickListener { cur?.session?.goBack() }
         fwdBtn.setOnClickListener { cur?.session?.goForward() }
@@ -215,6 +317,7 @@ class MainActivity : AppCompatActivity() {
         tabsBtn.setOnClickListener { showTabs() }
         tabsBtn.setOnLongClickListener { newTab(true); true }
         setupSwipe()
+        setupWindow()
         menuBtn.setOnClickListener { showMenu(it) }
 
         rt = GeckoHolder.get(this, p.getBoolean("adblock", true))
@@ -225,6 +328,8 @@ class MainActivity : AppCompatActivity() {
                 val t = cur
                 when {
                     fullscreen -> t?.session?.exitFullScreen()
+                    tabsPanel.isOpen() -> tabsPanel.close()
+                    warnPage.visibility == View.VISIBLE -> hideWarning()
                     findBar.visibility == View.VISIBLE -> closeFind()
                     urlField.hasFocus() || startSearch.hasFocus() -> hideKeyboard()
                     t != null && t.canBack -> t.session.goBack()
@@ -250,6 +355,10 @@ class MainActivity : AppCompatActivity() {
             if (urls.isEmpty()) newTab(false)
             else {
                 urls.take(6).forEach { newTab(false, if (it.isEmpty()) null else it) }
+                try {
+                    val pa = JSONArray(p.getString("tab_pins", "[]"))
+                    tabs.forEachIndexed { i, tb -> tb.pinned = pa.optBoolean(i, false) }
+                } catch (e: Exception) { }
                 tabs.getOrNull(p.getInt("tab_idx", 0))?.let { select(it) }
             }
         }
@@ -282,6 +391,11 @@ class MainActivity : AppCompatActivity() {
         val last = p.getString("theme_sig", null)
         if (last != null && last != sig) mascotSay(Mood.SPARKLE, "Ooh, new look! So cute \u2661")
         p.edit().putString("theme_sig", sig).apply()
+        applyChrome()
+        tabsPanel.applyTheme()
+        refreshTaskbar(true)
+        handler.removeCallbacks(clockTick)
+        handler.post(clockTick)
     }
 
     override fun onDestroy() {
@@ -295,7 +409,10 @@ class MainActivity : AppCompatActivity() {
         val pub = tabs.filter { !it.private }
         val arr = JSONArray()
         pub.forEach { arr.put(it.url) }
-        p.edit().putString("tabs", arr.toString()).putInt("tab_idx", pub.indexOf(cur).coerceAtLeast(0)).putInt("blocked", blocked).apply()
+        val pins = JSONArray()
+        pub.forEach { pins.put(it.pinned) }
+        handler.removeCallbacks(clockTick)
+        p.edit().putString("tabs", arr.toString()).putInt("tab_idx", pub.indexOf(cur).coerceAtLeast(0)).putInt("blocked", blocked).putString("tab_pins", pins.toString()).apply()
     }
 
     // ---------- tabs ----------
@@ -331,6 +448,8 @@ class MainActivity : AppCompatActivity() {
             if (attempt < 40) handler.postDelayed({ if (tabs.contains(t)) select(t, attempt + 1) }, 50)
             return
         }
+        cur?.let { old -> if (old !== t && old.url.isNotEmpty()) captureThumb(old) { } }
+        hideWarning()
         cur = t
         gecko.setSession(t.session)
         t.session.setActive(true)
@@ -348,10 +467,12 @@ class MainActivity : AppCompatActivity() {
         t.session.close()
         sfx.pop()
         kuu.onTabs(tabs.size)
+        tabsPanel.refresh()
         refreshUi()
     }
 
     private fun load(t: Tab, url: String) {
+        if (httpBlocked(url)) { showHttpWarning(t, url); return }
         t.url = url
         t.title = ""
         t.session.loadUri(url)
@@ -418,7 +539,23 @@ class MainActivity : AppCompatActivity() {
             override fun onCanGoForward(session: GeckoSession, canGoForward: Boolean) {
                 t.canFwd = canGoForward; if (t === cur) refreshUi()
             }
+            override fun onLoadRequest(
+                session: GeckoSession, request: GeckoSession.NavigationDelegate.LoadRequest
+            ): GeckoResult<AllowOrDeny>? {
+                val u = request.uri
+                if (httpBlocked(u)) {
+                    handler.post { showHttpWarning(t, u) }
+                    return GeckoResult.fromValue(AllowOrDeny.DENY)
+                }
+                return GeckoResult.fromValue(AllowOrDeny.ALLOW)
+            }
+            override fun onLoadError(session: GeckoSession, uri: String?, error: WebRequestError): GeckoResult<String>? =
+                GeckoResult.fromValue(errorPage(uri ?: "", error.category))
             override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession>? {
+                if (p.getBoolean("popups", true) && SystemClock.uptimeMillis() - pullFrame.lastTouch > 2500) {
+                    handler.post { kuu.say(Mood.SHIELD, "blocked a pop-up! \u2661") }
+                    return GeckoResult.fromValue<GeckoSession>(null)
+                }
                 val nt = newTab(t.private, popup = true)
                 return GeckoResult.fromValue(nt.session)
             }
@@ -584,11 +721,23 @@ class MainActivity : AppCompatActivity() {
                         if (ok) PermissionDelegate.ContentPermission.VALUE_ALLOW else PermissionDelegate.ContentPermission.VALUE_DENY
                     )
                 }
-                val res = GeckoResult<Int>()
                 val host = try { Uri.parse(perm.uri).host } catch (e: Exception) { null } ?: perm.uri
-                AlertDialog.Builder(this@MainActivity).setTitle(host).setMessage("Allow this site to access $what?")
-                    .setPositiveButton("Allow") { _, _ -> res.complete(PermissionDelegate.ContentPermission.VALUE_ALLOW) }
-                    .setNegativeButton("Block") { _, _ -> res.complete(PermissionDelegate.ContentPermission.VALUE_DENY) }
+                val key = if (perm.permission == PermissionDelegate.PERMISSION_GEOLOCATION) "geo" else "notif"
+                val saved = db.getPerm(host, key)
+                if (saved != null) {
+                    return GeckoResult.fromValue(
+                        if (saved == 1) PermissionDelegate.ContentPermission.VALUE_ALLOW else PermissionDelegate.ContentPermission.VALUE_DENY
+                    )
+                }
+                val res = GeckoResult<Int>()
+                AlertDialog.Builder(this@MainActivity).setTitle(host)
+                    .setMessage("Allow this site to access $what?\n\nI'll remember your answer (Settings > Sites.exe).")
+                    .setPositiveButton("Allow") { _, _ ->
+                        db.setPerm(host, key, 1); res.complete(PermissionDelegate.ContentPermission.VALUE_ALLOW)
+                    }
+                    .setNegativeButton("Block") { _, _ ->
+                        db.setPerm(host, key, 0); res.complete(PermissionDelegate.ContentPermission.VALUE_DENY)
+                    }
                     .setOnCancelListener { res.complete(PermissionDelegate.ContentPermission.VALUE_DENY) }.show()
                 return res
             }
@@ -603,9 +752,13 @@ class MainActivity : AppCompatActivity() {
                 if (v == null && a == null) { callback.reject(); return }
                 val what = listOfNotNull(if (v != null) "camera" else null, if (a != null) "microphone" else null).joinToString(" and ")
                 val host = try { Uri.parse(uri).host } catch (e: Exception) { null } ?: uri
-                AlertDialog.Builder(this@MainActivity).setTitle(host).setMessage("Allow this site to use your $what?")
-                    .setPositiveButton("Allow") { _, _ -> callback.grant(v, a) }
-                    .setNegativeButton("Block") { _, _ -> callback.reject() }
+                val saved = db.getPerm(host, "media")
+                if (saved == 1) { callback.grant(v, a); return }
+                if (saved == 0) { callback.reject(); return }
+                AlertDialog.Builder(this@MainActivity).setTitle(host)
+                    .setMessage("Allow this site to use your $what?\n\nI'll remember your answer (Settings > Sites.exe).")
+                    .setPositiveButton("Allow") { _, _ -> db.setPerm(host, "media", 1); callback.grant(v, a) }
+                    .setNegativeButton("Block") { _, _ -> db.setPerm(host, "media", 0); callback.reject() }
                     .setOnCancelListener { callback.reject() }.show()
             }
         }
@@ -675,39 +828,7 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- dialogs ----------
 
-    private fun showTabs() {
-        val list = ListView(this)
-        val adapter = object : BaseAdapter() {
-            override fun getCount() = tabs.size
-            override fun getItem(i: Int) = tabs[i]
-            override fun getItemId(i: Int) = i.toLong()
-            override fun getView(i: Int, cv: View?, parent: ViewGroup): View {
-                val self = this
-                val t = tabs[i]
-                val row = LinearLayout(this@MainActivity).apply {
-                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(32, 28, 8, 28)
-                }
-                row.addView(TextView(this@MainActivity).apply {
-                    text = (if (t.private) "🕶 " else "") + t.label()
-                    textSize = 16f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-                    if (t === cur) setTypeface(null, Typeface.BOLD)
-                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                })
-                row.addView(TextView(this@MainActivity).apply {
-                    text = "✕"; textSize = 20f; setPadding(32, 8, 32, 8)
-                    setOnClickListener { closeTab(t); self.notifyDataSetChanged() }
-                })
-                return row
-            }
-        }
-        list.adapter = adapter
-        val dlg = AlertDialog.Builder(this).setTitle("Tabs").setView(list)
-            .setPositiveButton("New tab") { _, _ -> newHomeTab() }
-            .setNeutralButton("Private tab") { _, _ -> newTab(true) }
-            .setNegativeButton("Close", null).create()
-        list.setOnItemClickListener { _, _, i, _ -> select(tabs[i]); dlg.dismiss() }
-        dlg.show()
-    }
+    private fun showTabs() { sfx.blip(); tabsPanel.open() }
 
     private fun showMenu(anchor: View) {
         val t = cur
@@ -727,6 +848,9 @@ class MainActivity : AppCompatActivity() {
         m.menu.add(0, 13, 0, "Reopen closed tab")
         m.menu.add(0, 14, 0, "Night tint: " + arrayOf("off", "warm", "dark")[p.getInt("tint", 0)])
         m.menu.add(0, 15, 0, "Make K-web default browser")
+        m.menu.add(0, 16, 0, "Save page as PDF")
+        m.menu.add(0, 17, 0, "Text size: " + (Cfg.ZOOMS[p.getInt("zoom", 1).coerceIn(0, Cfg.ZOOMS.size - 1)] * 100).toInt() + "%")
+        m.menu.add(0, 18, 0, if (t?.pinned == true) "Unpin this tab" else "Pin this tab")
         m.menu.add(0, 9, 0, "Settings")
         m.setOnMenuItemClickListener {
             when (it.itemId) {
@@ -745,6 +869,9 @@ class MainActivity : AppCompatActivity() {
                 13 -> closed.removeLastOrNull()?.let { u -> newTab(false, u) } ?: toast("No closed tabs")
                 14 -> cycleTint()
                 15 -> askDefaultBrowser()
+                16 -> savePdf()
+                17 -> cycleZoom()
+                18 -> cur?.let { c -> c.pinned = !c.pinned; refreshTaskbar(true); tabsPanel.refresh() }
             }
             true
         }
@@ -755,6 +882,8 @@ class MainActivity : AppCompatActivity() {
     // ---------- UI / theme ----------
 
     private fun placeBar() {
+        (sugBox.layoutParams as FrameLayout.LayoutParams).gravity =
+            if (p.getBoolean("bar_bottom", false)) Gravity.BOTTOM else Gravity.TOP
         val target = if (p.getBoolean("bar_bottom", false)) bottomSlot else topSlot
         if (bar.parent === target) return
         (bar.parent as? ViewGroup)?.removeView(bar)
@@ -765,18 +894,22 @@ class MainActivity : AppCompatActivity() {
         fullscreen = on
         topSlot.visibility = if (on) View.GONE else View.VISIBLE
         bottomSlot.visibility = if (on) View.GONE else View.VISIBLE
-        val c = WindowInsetsControllerCompat(window, window.decorView)
-        if (on) {
-            c.hide(WindowInsetsCompat.Type.systemBars())
-            c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        } else c.show(WindowInsetsCompat.Type.systemBars())
+        applyChrome()
     }
 
     private fun refreshUrlText() {
-        if (urlField.hasFocus()) return
         val u = cur?.url ?: ""
+        urlLock.text = when {
+            cur?.private == true -> "\u263E"
+            u.startsWith("https://") -> "\u2665"
+            u.startsWith("http://") -> "\u26A0"
+            else -> "\u2661"
+        }
+        if (urlField.hasFocus()) return
         val shown = if (p.getBoolean("host_only", false) && u.startsWith("http")) (Uri.parse(u).host ?: u).removePrefix("www.") else u
+        suppressSug = true
         urlField.setText(shown)
+        suppressSug = false
     }
 
     private fun refreshUi() {
@@ -793,6 +926,7 @@ class MainActivity : AppCompatActivity() {
         starBtn.text = if (t.url.isNotEmpty() && db.isBookmarked(t.url)) "♥" else "♡"
         progress.visibility = if (t.loading) View.VISIBLE else View.GONE
         progress.progress = t.progress
+        refreshTaskbar(false)
         applyTheme(false)
     }
 
@@ -817,6 +951,7 @@ class MainActivity : AppCompatActivity() {
             "kweb.NEW_TAB" -> newHomeTab()
             "kweb.NEW_PRIVATE" -> newTab(true)
             "kweb.DOWNLOADS" -> listLauncher.launch(Intent(this, DownloadsActivity::class.java))
+            "kweb.SEARCH" -> handler.postDelayed({ focusAddress() }, 400)
         }
     }
 
@@ -854,6 +989,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun introKuu() {
+        checkCrash()
         val cal = Calendar.getInstance()
         val hour = cal.get(Calendar.HOUR_OF_DAY)
         val today = cal.get(Calendar.DAY_OF_YEAR).toString()
@@ -963,6 +1099,277 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // ---------- window chrome, taskbar, safety, suggestions ----------
+
+    private fun styleOverlays(ink: Int, barC: Int, bg: Int, barField: Int, bgField: Int) {
+        warnCard.background = windowBg(bg, ink, alpha(ink, 110))
+        warnCard.setPadding(0, 0, px(5), px(5))
+        warnTitleBar.setBackgroundColor(barC)
+        warnTitle.setTextColor(ink); warnCtl.setTextColor(ink)
+        warnHead.setTextColor(ink); warnMsg.setTextColor(alpha(ink, 225)); warnHost.setTextColor(alpha(ink, 170))
+        warnBack.setTextColor(ink); warnBack.background = pixelBox(0xFFFFD1F0.toInt(), ink, 3)
+        warnGo.setTextColor(ink); warnGo.background = pixelBox(bgField, ink, 3)
+        sugBox.background = pixelBox(bg, ink, 2)
+        taskbar.background = pixelBox(barC, ink, 2)
+        tbStart.setTextColor(ink); tbStart.background = pixelBox(0xFFFFD1F0.toInt(), ink, 2)
+        tbClock.setTextColor(ink)
+        winTitleBar.setBackgroundColor(barC)
+        winTitle.setTextColor(ink)
+        for (b in listOf(winMin, winMax)) { b.setTextColor(ink); b.background = pixelBox(bg, ink, 2) }
+        winClose.setTextColor(ink); winClose.background = pixelBox(0xFFFF9AD8.toInt(), ink, 2)
+        fsRestore.setTextColor(ink); fsRestore.background = pixelBox(0xE6FFD1F0.toInt(), ink, 2)
+    }
+
+    private fun setupWindow() {
+        winMin.setOnClickListener { sfx.blip(); moveTaskToBack(true) }
+        winMax.setOnClickListener { setWinFull(true) }
+        winClose.setOnClickListener { exitApp() }
+        fsRestore.setOnClickListener { setWinFull(false) }
+        tbStart.setOnClickListener { showMenu(tbStart) }
+        warnBack.setOnClickListener { hideWarning() }
+        warnGo.setOnClickListener {
+            val h = hostOf(warnUrl)
+            if (h.isNotEmpty()) httpOk.add(h)
+            hideWarning()
+            warnTab?.let { t ->
+                if (tabs.contains(t)) { t.url = warnUrl; t.title = ""; t.session.loadUri(warnUrl); refreshUi() }
+            }
+        }
+    }
+
+    private fun setWinFull(on: Boolean) {
+        winFull = on
+        p.edit().putBoolean("win_full", on).apply()
+        sfx.blip()
+        applyChrome()
+    }
+
+    private fun exitApp() {
+        val busy = db.listDownloads().any { it.status == "DOWNLOADING" }
+        if (!busy) { finishAndRemoveTask(); return }
+        AlertDialog.Builder(this).setTitle("Exit K-web?")
+            .setMessage("A download is still running. It will keep going in the background and show in your notifications.")
+            .setPositiveButton("Exit") { _, _ -> finishAndRemoveTask() }
+            .setNegativeButton("Stay", null).show()
+    }
+
+    /** Windowed = desktop wallpaper, framed K-web.exe window and taskbar. Fullscreen = just the browser. */
+    private fun applyChrome() {
+        val bare = winFull || fullscreen || inPip
+        val barC = p.getInt("c_bar", Cfg.D_BAR)
+        val ink = p.getInt("c_text", Cfg.D_TEXT)
+        winTitleBar.visibility = if (bare) View.GONE else View.VISIBLE
+        desktopBg.visibility = if (bare) View.GONE else View.VISIBLE
+        taskbar.visibility = if (bare) View.GONE else View.VISIBLE
+        val side = if (bare) 0 else px(12)
+        val top = if (bare) 0 else px(8)
+        val bottom = if (bare) 0 else px(8) + px(46)
+        val lp = windowFrame.layoutParams as FrameLayout.LayoutParams
+        lp.setMargins(side, top, side, bottom)
+        windowFrame.layoutParams = lp
+        if (bare) {
+            windowFrame.background = null
+            windowFrame.setPadding(0, 0, 0, 0)
+        } else {
+            windowFrame.background = windowBg(barC, ink, alpha(ink, 110))
+            val b = px(3)
+            val d = px(5)
+            windowFrame.setPadding(b, b, b + d, b + d)
+        }
+        fsRestore.visibility = if (winFull && !fullscreen && !inPip) View.VISIBLE else View.GONE
+        val c = WindowInsetsControllerCompat(window, window.decorView)
+        if (winFull || fullscreen) {
+            c.hide(WindowInsetsCompat.Type.systemBars())
+            c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        } else c.show(WindowInsetsCompat.Type.systemBars())
+        applyTheme(false)
+    }
+
+    private fun refreshTaskbar(force: Boolean) {
+        val sig = tabs.joinToString("|") {
+            it.label().take(14) + (if (it === cur) "*" else "") + (if (it.pinned) "p" else "") + (if (it.private) "x" else "")
+        }
+        if (!force && sig == tbSig) return
+        tbSig = sig
+        val ink = p.getInt("c_text", Cfg.D_TEXT)
+        val bg = p.getInt("c_bg", Cfg.D_BG)
+        val acc = p.getInt("c_accent", Cfg.D_ACC)
+        tbTabs.removeAllViews()
+        for (t in tabs) {
+            val b = TextView(this).apply {
+                text = (if (t.pinned) "\u2605 " else "") + (if (t.private) "\u263E " else "") + t.label()
+                textSize = 13f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+                setTextColor(ink); gravity = Gravity.CENTER_VERTICAL
+                setPadding(px(10), 0, px(10), 0)
+                background = pixelBox(if (t === cur) alpha(acc, 200) else bg, ink, 2)
+                layoutParams = LinearLayout.LayoutParams(px(124), LinearLayout.LayoutParams.MATCH_PARENT).apply {
+                    marginStart = px(5); topMargin = px(4); bottomMargin = px(4)
+                }
+                setOnClickListener { select(t) }
+                setOnLongClickListener { requestClose(t); true }
+            }
+            tbTabs.addView(b)
+        }
+    }
+
+    private fun updateClock() {
+        tbClock.text = "\u2661 " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date())
+    }
+
+    private fun isLocalHost(h: String) = h == "localhost" || h.endsWith(".local") || h.startsWith("127.") ||
+        h.startsWith("192.168.") || h.startsWith("10.") || Regex("^172\\.(1[6-9]|2\\d|3[01])\\.").containsMatchIn(h)
+
+    private fun hostOf(url: String): String = try { Uri.parse(url).host ?: "" } catch (e: Exception) { "" }
+
+    private fun httpBlocked(url: String): Boolean {
+        if (!p.getBoolean("https_only", true) || !url.startsWith("http://")) return false
+        val h = hostOf(url)
+        return h.isNotEmpty() && !isLocalHost(h) && !httpOk.contains(h)
+    }
+
+    private fun showHttpWarning(t: Tab, url: String) {
+        warnTab = t
+        warnUrl = url
+        warnHost.text = url
+        warnPage.visibility = View.VISIBLE
+        kuu.say(Mood.SAD, "careful... that site isn't secure \u2661")
+    }
+
+    private fun hideWarning() { warnPage.visibility = View.GONE }
+
+    private fun hex(c: Int) = String.format("#%06X", c and 0xFFFFFF)
+
+    private fun errorPage(uri: String, category: Int): String {
+        val ink = hex(p.getInt("c_text", Cfg.D_TEXT))
+        val bg = hex(p.getInt("c_bg", Cfg.D_BG))
+        val bar = hex(p.getInt("c_bar", Cfg.D_BAR))
+        val secure = category == WebRequestError.ERROR_CATEGORY_SECURITY
+        val title = if (secure) "This site isn't safe to open" else "Can't reach this page"
+        val msg = if (secure) "The site's security certificate can't be trusted, so K-web stopped here to protect you. Nothing was sent."
+        else "Check your signal or Wi-Fi and try again. Your tabs and downloads are fine."
+        val face = if (secure) "(&gt;_&lt;)" else "(._.)"
+        val safeUri = uri.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+        val html = "<!doctype html><html><head><meta charset='utf-8'>" +
+            "<meta name='viewport' content='width=device-width,initial-scale=1'><style>" +
+            "body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;" +
+            "background:linear-gradient(#0d0626,#3a1a7a 60%,#b03aa8);font-family:monospace;color:" + ink + "}" +
+            ".w{width:88vw;max-width:420px;background:" + bg + ";border:3px solid " + ink + ";box-shadow:6px 6px 0 rgba(0,0,0,.35)}" +
+            ".t{background:" + bar + ";padding:8px 10px;font-weight:bold}.b{padding:18px;text-align:center}" +
+            ".f{font-size:44px}button,a{display:inline-block;margin:6px;padding:10px 14px;border:3px solid " + ink +
+            ";background:#ffd1f0;color:" + ink + ";font:inherit;text-decoration:none}small{opacity:.7;word-break:break-all}" +
+            "</style></head><body><div class='w'><div class='t'>&#9733; Oops.exe</div><div class='b'>" +
+            "<div class='f'>" + face + "</div><h2>" + title + "</h2><p>" + msg + "</p>" +
+            "<button onclick='history.back()'>Go back</button><a href=\"" + safeUri + "\">Try again</a>" +
+            "<p><small>" + safeUri + "</small></p></div></div></body></html>"
+        return "data:text/html;charset=utf-8," + Uri.encode(html)
+    }
+
+    private fun showSuggestions(q: String) {
+        val t = q.trim()
+        if (t.isEmpty() || t == (cur?.url ?: "")) { hideSuggestions(); return }
+        val rows = mutableListOf<Pair<String, String>>()
+        rows.add(Pair("\u2661 go / search: $t", t))
+        for ((url, title) in db.suggest(t)) {
+            val host = hostOf(url).removePrefix("www.")
+            rows.add(Pair((if (title.isNotEmpty()) "$title - " else "") + host.ifEmpty { url }, url))
+        }
+        val ink = p.getInt("c_text", Cfg.D_TEXT)
+        sugBox.removeAllViews()
+        for ((label, target) in rows) {
+            sugBox.addView(TextView(this).apply {
+                text = label; textSize = 15f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+                setTextColor(ink); setPadding(px(12), px(12), px(12), px(12))
+                setOnClickListener { go(target) }
+            })
+        }
+        sugBox.visibility = View.VISIBLE
+    }
+
+    private fun hideSuggestions() { sugBox.visibility = View.GONE }
+
+    private fun captureThumb(t: Tab, done: () -> Unit) {
+        if (t !== cur || t.url.isEmpty()) { done(); return }
+        try {
+            gecko.capturePixels().accept({ bmp ->
+                if (bmp != null && bmp.width > 0) {
+                    val w = 360
+                    val h = (bmp.height * w.toFloat() / bmp.width).toInt().coerceAtLeast(1)
+                    t.thumb = Bitmap.createScaledBitmap(bmp, w, h, true)
+                }
+                runOnUiThread { done() }
+                null
+            }, { _ -> runOnUiThread { done() }; null })
+        } catch (e: Exception) { done() }
+    }
+
+    private fun requestClose(t: Tab) {
+        if (t.pinned) {
+            AlertDialog.Builder(this).setTitle("Close pinned tab?")
+                .setMessage("This tab is pinned.")
+                .setPositiveButton("Close it") { _, _ -> closeTab(t); tabsPanel.refresh() }
+                .setNegativeButton("Keep", null).show()
+        } else {
+            closeTab(t)
+            tabsPanel.refresh()
+        }
+    }
+
+    private fun savePdf() {
+        val t = cur ?: return
+        if (t.url.isEmpty()) { toast("Open a page first"); return }
+        val base = t.title.ifEmpty { "page" }.replace(Regex("[^A-Za-z0-9 _-]"), "").trim().take(40).ifEmpty { "page" }
+        toast("Saving PDF...")
+        t.session.saveAsPdf().accept({ stream ->
+            if (stream == null) {
+                runOnUiThread { toast("Could not save the PDF") }
+            } else {
+                Thread {
+                    val ok = DownloadHub.saveStream(this, "$base.pdf", "application/pdf", stream)
+                    runOnUiThread { toast(if (ok) "Saved $base.pdf to Downloads \u2661" else "Could not save the PDF") }
+                }.start()
+            }
+            null
+        }, { _ -> runOnUiThread { toast("Could not save the PDF") }; null })
+    }
+
+    private fun cycleZoom() {
+        val n = (p.getInt("zoom", 1) + 1) % Cfg.ZOOMS.size
+        p.edit().putInt("zoom", n).apply()
+        rt.settings.setFontSizeFactor(Cfg.ZOOMS[n])
+        toast("Text size: " + (Cfg.ZOOMS[n] * 100).toInt() + "%")
+    }
+
+    private fun focusAddress() {
+        val t = cur
+        val target: EditText = if (t == null || t.url.isEmpty()) startSearch else urlField
+        target.requestFocus()
+        (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(target, 0)
+    }
+
+    private fun checkCrash() {
+        val f = KwebApp.file(this)
+        if (!f.exists()) return
+        AlertDialog.Builder(this).setTitle("K-web crashed last time \u2661")
+            .setMessage("Sorry about that! Want to send the crash report so it can be fixed? It only holds the error, no browsing data.")
+            .setPositiveButton("Share report") { _, _ -> KwebApp.share(this) }
+            .setNegativeButton("Delete it") { _, _ -> f.delete() }
+            .setNeutralButton("Later", null).show()
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (fullscreen) {
+            try { enterPictureInPictureMode(android.app.PictureInPictureParams.Builder().build()) } catch (e: Exception) { }
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        inPip = isInPictureInPictureMode
+        kuu.setVisible(!inPip && p.getBoolean("mascot", true))
+        applyChrome()
+    }
+
     private fun alpha(c: Int, a: Int) = Color.argb(a, Color.red(c), Color.green(c), Color.blue(c))
 
     private fun px(dp: Int) = (dp * resources.displayMetrics.density).toInt()
@@ -994,7 +1401,9 @@ class MainActivity : AppCompatActivity() {
         bar.background = pixelBox(barColor, ink, 2)
         barTexts.forEach { it.setTextColor(ink) }
         urlField.setHintTextColor(alpha(ink, 130))
-        urlField.background = pixelBox(barField, ink, 2)
+        urlBox.background = pixelBox(barField, ink, 2)
+        urlField.background = null
+        styleOverlays(inkPref, barC, bg, barField, bgField)
         findBar.background = pixelBox(barColor, ink, 2)
         for (i in 0 until findBar.childCount) (findBar.getChildAt(i) as? TextView)?.setTextColor(ink)
         findField.background = pixelBox(barField, ink, 2)
@@ -1012,11 +1421,13 @@ class MainActivity : AppCompatActivity() {
         startSearch.background = pixelBox(bgField, inkPref, 3)
         progress.progressTintList = ColorStateList.valueOf(acc)
 
-        window.statusBarColor = barColor
-        window.navigationBarColor = barColor
+        val bare = winFull || fullscreen || inPip
+        val sysColor = if (bare) barColor else 0xFF0D0626.toInt()
+        window.statusBarColor = sysColor
+        window.navigationBarColor = sysColor
         WindowInsetsControllerCompat(window, window.decorView).apply {
-            isAppearanceLightStatusBars = barLight
-            isAppearanceLightNavigationBars = barLight
+            isAppearanceLightStatusBars = bare && barLight
+            isAppearanceLightNavigationBars = bare && barLight
         }
         if (withImage) loadThemeImage()
     }

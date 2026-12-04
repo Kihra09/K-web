@@ -100,6 +100,8 @@ class SettingsActivity : AppCompatActivity() {
         sw(general, "8-bit tap sounds", "sfx", false)
         sw(general, "Show Kuu.exe (mascot window)", "mascot", true)
         sw(general, "Download over Wi-Fi only", "dl_wifi", false)
+        sw(general, "HTTPS-only mode (warn before opening http sites)", "https_only", true)
+        sw(general, "Block pop-ups", "popups", true)
         label(general, "Search engine")
         val names = Cfg.engines.keys.toList()
         val spinner = Spinner(this).apply {
@@ -129,6 +131,12 @@ class SettingsActivity : AppCompatActivity() {
                 }
                 .setNegativeButton("Cancel", null).show()
         }
+        pxBtn(general, "Text size (tap to change)") {
+            val n = (p.getInt("zoom", 1) + 1) % Cfg.ZOOMS.size
+            p.edit().putInt("zoom", n).apply()
+            try { GeckoHolder.get(this, p.getBoolean("adblock", true)).settings.setFontSizeFactor(Cfg.ZOOMS[n]) } catch (e: Exception) { }
+            toast("Text size: " + (Cfg.ZOOMS[n] * 100).toInt() + "%")
+        }
         pxBtn(general, "Set K-web as default browser") {
             startActivity(Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
         }
@@ -140,7 +148,8 @@ class SettingsActivity : AppCompatActivity() {
         privacy.addView(TextView(this).apply {
             text = "K-web keeps your history, bookmarks and settings only on this phone. " +
                 "No accounts, no analytics, nothing is sent to us. Private tabs save no history. " +
-                "Camera, microphone and location are only used when a site asks and you tap Allow."
+                "Camera, microphone and location are only used when a site asks and you tap Allow. " +
+                "K-web doesn't store passwords itself; it uses your phone's autofill service."
             textSize = 14f; setTextColor(SOFT); setPadding(0, dp(6), 0, dp(4))
         })
         pxBtn(privacy, "Clear history now") { Db(this).clear("history"); toast("History cleared") }
@@ -151,6 +160,8 @@ class SettingsActivity : AppCompatActivity() {
                 toast("Cookies & site data cleared")
             } catch (e: Exception) { toast("Could not clear site data") }
         }
+        pxBtn(privacy, "Site permissions (Sites.exe)") { startActivity(Intent(this, SitesActivity::class.java)) }
+        pxBtn(privacy, "Passwords & autofill (your phone's service)") { openAutofillSettings() }
         pxBtn(privacy, "App permissions (Android settings)") {
             startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
         }
@@ -158,7 +169,7 @@ class SettingsActivity : AppCompatActivity() {
         // ---- Bookmarks ----
         val data = card(col, "Bookmarks.exe")
         pxBtn(data, "Export bookmarks to Downloads") { exportBookmarks() }
-        pxBtn(data, "Import bookmarks (text file)") { importPicker.launch("text/plain") }
+        pxBtn(data, "Import bookmarks (Chrome/Firefox HTML or text)") { importPicker.launch("*/*") }
 
         // ---- Themes ----
         val themes = card(col, "Themes.exe")
@@ -182,6 +193,15 @@ class SettingsActivity : AppCompatActivity() {
         pxBtn(themes, "Reset all theme colors") {
             p.edit().remove("c_bar").remove("c_text").remove("c_accent").remove("c_bg").apply()
             File(filesDir, "theme_bg").delete(); toast("Theme reset")
+        }
+
+        // ---- Help ----
+        val help = card(col, "Help.exe")
+        pxBtn(help, "Share last crash report") { if (!KwebApp.share(this)) toast("No crash report saved \u2661") }
+        pxBtn(help, "How do I add the search widget?") {
+            AlertDialog.Builder(this).setTitle("Home-screen widget")
+                .setMessage("Long-press an empty spot on your home screen, open Widgets, find K-web, and drag the search bar where you want it.")
+                .setPositiveButton("Got it", null).show()
         }
 
         // ---- Mascot ----
@@ -292,16 +312,39 @@ class SettingsActivity : AppCompatActivity() {
 
     // ---------- data ----------
 
+    private fun openAutofillSettings() {
+        try {
+            startActivity(Intent(android.provider.Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE).setData(Uri.parse("package:")))
+        } catch (e: Exception) {
+            try { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) }
+            catch (x: Exception) { toast("Open Android Settings > Passwords & autofill") }
+        }
+    }
+
+    private fun unesc(t: String) = t.replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'")
+        .replace("&lt;", "<").replace("&gt;", ">")
+
     private fun importBookmarks(uri: Uri) {
         try {
             val text = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
             val db = Db(this)
             var n = 0
-            for (block in text.split(Regex("\\n\\s*\\n"))) {
-                val lines = block.lines().map { it.trim() }.filter { it.isNotEmpty() }
-                val url = lines.lastOrNull { it.startsWith("http") } ?: continue
-                db.addBookmark(url, lines.first())
-                n++
+            if (text.contains("<a ", ignoreCase = true) && text.contains("href", ignoreCase = true)) {
+                val re = Regex("<a\\s[^>]*?href=\"([^\"]+)\"[^>]*>(.*?)</a>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+                for (m in re.findAll(text)) {
+                    val url = unesc(m.groupValues[1])
+                    if (!url.startsWith("http")) continue
+                    val title = unesc(m.groupValues[2].replace(Regex("<[^>]+>"), "")).trim()
+                    db.addBookmark(url, title.ifEmpty { url })
+                    n++
+                }
+            } else {
+                for (block in text.split(Regex("\\n\\s*\\n"))) {
+                    val lines = block.lines().map { it.trim() }.filter { it.isNotEmpty() }
+                    val url = lines.lastOrNull { it.startsWith("http") } ?: continue
+                    db.addBookmark(url, lines.first())
+                    n++
+                }
             }
             toast("Imported $n bookmarks")
         } catch (e: Exception) { toast("Import failed") }

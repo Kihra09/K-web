@@ -12,6 +12,7 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
     <application
+        android:name=".KwebApp"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -23,6 +24,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
+            android:supportsPictureInPicture="true"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode|density">
             <intent-filter>
@@ -46,6 +48,14 @@
 
         <service android:name=".DownloadService" android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <activity android:name=".SitesActivity" android:theme="@style/AppTheme.Bar" />
+        <receiver android:name=".SearchWidget" android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/search_widget_info" />
+        </receiver>
 
         <activity android:name=".DownloadsActivity" android:theme="@style/AppTheme.Bar" />
         <activity android:name=".ListScreenActivity" android:theme="@style/AppTheme.Bar" />

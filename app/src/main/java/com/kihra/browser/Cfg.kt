@@ -33,6 +33,9 @@ object Cfg {
         }
     }
 
+    val ZOOMS = floatArrayOf(0.8f, 1.0f, 1.2f, 1.5f, 2.0f)
+    fun zoomFactor(p: SharedPreferences): Float = ZOOMS[p.getInt("zoom", 1).coerceIn(0, ZOOMS.size - 1)]
+
     fun prefs(c: Context): SharedPreferences = c.getSharedPreferences("kihra", Context.MODE_PRIVATE)
 
     fun searchUrl(p: SharedPreferences, q: String): String {

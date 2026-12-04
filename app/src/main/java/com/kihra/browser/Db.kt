@@ -12,19 +12,23 @@ class Dl(
     val finalUri: String, val error: String
 )
 
-class Db(ctx: Context) : SQLiteOpenHelper(ctx, "kihra.db", null, 2) {
+class Db(ctx: Context) : SQLiteOpenHelper(ctx, "kihra.db", null, 3) {
     private val createDownloads = "CREATE TABLE IF NOT EXISTS downloads(" +
         "id INTEGER PRIMARY KEY AUTOINCREMENT, url TEXT, name TEXT, mime TEXT, total INTEGER, done INTEGER, " +
         "status TEXT, referer TEXT, ua TEXT, etag TEXT, lastmod TEXT, final_uri TEXT, error TEXT, created INTEGER)"
+
+    private val createPerms = "CREATE TABLE IF NOT EXISTS perms(host TEXT, perm TEXT, val INTEGER, PRIMARY KEY(host, perm))"
 
     override fun onCreate(d: SQLiteDatabase) {
         d.execSQL("CREATE TABLE bookmarks(url TEXT PRIMARY KEY, title TEXT, ts INTEGER)")
         d.execSQL("CREATE TABLE history(url TEXT PRIMARY KEY, title TEXT, ts INTEGER)")
         d.execSQL(createDownloads)
+        d.execSQL(createPerms)
     }
 
     override fun onUpgrade(d: SQLiteDatabase, o: Int, n: Int) {
         if (o < 2) d.execSQL(createDownloads)
+        if (o < 3) d.execSQL(createPerms)
     }
 
     // ---------- bookmarks / history ----------
@@ -64,6 +68,44 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "kihra.db", null, 2) {
 
     fun remove(table: String, url: String) { writableDatabase.delete(table, "url=?", arrayOf(url)) }
     fun clear(table: String) { writableDatabase.delete(table, null, null) }
+
+    // ---------- site permissions ----------
+
+    fun getPerm(host: String, perm: String): Int? =
+        readableDatabase.rawQuery("SELECT val FROM perms WHERE host=? AND perm=?", arrayOf(host, perm)).use {
+            if (it.moveToFirst()) it.getInt(0) else null
+        }
+
+    fun setPerm(host: String, perm: String, v: Int) {
+        writableDatabase.execSQL("INSERT OR REPLACE INTO perms VALUES(?,?,?)", arrayOf<Any?>(host, perm, v))
+    }
+
+    fun removePerm(host: String, perm: String) { writableDatabase.delete("perms", "host=? AND perm=?", arrayOf(host, perm)) }
+    fun clearPerms() { writableDatabase.delete("perms", null, null) }
+
+    fun listPerms(): List<Triple<String, String, Int>> {
+        val out = mutableListOf<Triple<String, String, Int>>()
+        readableDatabase.rawQuery("SELECT host, perm, val FROM perms ORDER BY host", null).use { c ->
+            while (c.moveToNext()) out.add(Triple(c.getString(0), c.getString(1), c.getInt(2)))
+        }
+        return out
+    }
+
+    // ---------- address bar suggestions ----------
+
+    /** Bookmarks first, then history. Returns (url, title). */
+    fun suggest(q: String): List<Pair<String, String>> {
+        val like = "%" + q.replace("%", "").replace("_", "") + "%"
+        val out = LinkedHashMap<String, String>()
+        for (t in listOf("bookmarks", "history")) {
+            readableDatabase.rawQuery(
+                "SELECT url, title FROM $t WHERE url LIKE ? OR title LIKE ? ORDER BY ts DESC LIMIT 4", arrayOf(like, like)
+            ).use { c ->
+                while (c.moveToNext() && out.size < 6) out.putIfAbsent(c.getString(0), c.getString(1) ?: "")
+            }
+        }
+        return out.map { Pair(it.key, it.value) }
+    }
 
     // ---------- downloads ----------
 

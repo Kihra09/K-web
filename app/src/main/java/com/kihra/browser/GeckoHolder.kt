@@ -23,6 +23,8 @@ object GeckoHolder {
             cb.setEnhancedTrackingProtectionLevel(ContentBlocking.EtpLevel.STRICT)
             installUblock(ctx, r)
         }
+        r.settings.setFontSizeFactor(Cfg.zoomFactor(Cfg.prefs(ctx)))
+        r.settings.setAutomaticFontSizeAdjustment(false)
         rt = r
         return r
     }
