@@ -3,6 +3,7 @@ package com.kihra.browser
 import android.content.Context
 import android.util.AttributeSet
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewConfiguration
 import android.widget.FrameLayout
 
@@ -11,6 +12,8 @@ class PullFrame @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = n
     var canPull: () -> Boolean = { false }
     var onRefresh: () -> Unit = {}
     var onPull: (Float) -> Unit = {}
+    var exclude: View? = null
+    private var blocked = false
 
     private var startY = 0f
     private var startX = 0f
@@ -20,10 +23,15 @@ class PullFrame @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = n
 
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
         when (ev.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { startY = ev.y; startX = ev.x; pulling = false }
+            MotionEvent.ACTION_DOWN -> {
+                startY = ev.y; startX = ev.x; pulling = false
+                val v = exclude
+                blocked = v != null && v.visibility == View.VISIBLE &&
+                    ev.x >= v.x && ev.x <= v.x + v.width && ev.y >= v.y && ev.y <= v.y + v.height
+            }
             MotionEvent.ACTION_MOVE -> {
                 val dy = ev.y - startY
-                if (!pulling && dy > slop * 2 && dy > Math.abs(ev.x - startX) * 1.5f && canPull()) pulling = true
+                if (!blocked && !pulling && dy > slop * 2 && dy > Math.abs(ev.x - startX) * 1.5f && canPull()) pulling = true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> pulling = false
         }

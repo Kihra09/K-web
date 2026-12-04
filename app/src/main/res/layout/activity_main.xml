@@ -75,17 +75,65 @@
             android:layout_width="match_parent" android:layout_height="match_parent"
             android:visibility="gone" />
 
-        <LinearLayout android:id="@+id/mascotBox"
+        <LinearLayout android:id="@+id/kuuWin"
             android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_gravity="bottom|end" android:layout_margin="10dp"
-            android:gravity="bottom" android:orientation="horizontal" android:visibility="gone">
-            <TextView android:id="@+id/mascotText"
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:layout_marginEnd="6dp" android:maxWidth="210dp"
-                android:padding="8dp" android:textSize="14sp" />
-            <ImageView android:id="@+id/mascotImg"
-                android:layout_width="72dp" android:layout_height="72dp"
-                android:scaleType="fitCenter" />
+            android:orientation="vertical" android:visibility="gone">
+            <LinearLayout android:id="@+id/kuuTitle"
+                android:layout_width="match_parent" android:layout_height="32dp"
+                android:gravity="center_vertical" android:orientation="horizontal"
+                android:paddingStart="8dp" android:paddingEnd="2dp">
+                <TextView android:id="@+id/kuuTitleText"
+                    android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:layout_weight="1" android:text="♡ Kuu.exe" android:textSize="14sp" />
+                <TextView android:id="@+id/kuuChatBtn"
+                    android:layout_width="wrap_content" android:layout_height="match_parent"
+                    android:gravity="center" android:paddingStart="10dp" android:paddingEnd="10dp"
+                    android:text="✎" android:textSize="17sp" />
+                <TextView android:id="@+id/kuuMinBtn"
+                    android:layout_width="wrap_content" android:layout_height="match_parent"
+                    android:gravity="center" android:paddingStart="10dp" android:paddingEnd="10dp"
+                    android:text="_" android:textSize="17sp" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/kuuBody"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:gravity="center_horizontal" android:orientation="vertical"
+                android:padding="6dp">
+                <TextView android:id="@+id/kuuSay"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:maxWidth="200dp" android:padding="6dp" android:textSize="13sp" />
+                <ImageView android:id="@+id/kuuImg"
+                    android:layout_width="84dp" android:layout_height="84dp"
+                    android:scaleType="fitCenter" />
+                <TextView android:id="@+id/kuuLvl"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:textSize="12sp" />
+                <LinearLayout android:id="@+id/kuuChat"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp" android:orientation="vertical"
+                    android:visibility="gone">
+                    <HorizontalScrollView
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:scrollbars="none">
+                        <LinearLayout android:id="@+id/kuuChips"
+                            android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:orientation="horizontal" />
+                    </HorizontalScrollView>
+                    <LinearLayout
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp" android:orientation="horizontal">
+                        <EditText android:id="@+id/kuuInput"
+                            android:layout_width="0dp" android:layout_height="40dp"
+                            android:layout_weight="1" android:hint="say something..."
+                            android:imeOptions="actionSend" android:inputType="text"
+                            android:singleLine="true" android:textSize="14sp"
+                            android:paddingStart="8dp" android:paddingEnd="8dp" />
+                        <TextView android:id="@+id/kuuSend"
+                            android:layout_width="40dp" android:layout_height="40dp"
+                            android:layout_marginStart="4dp" android:gravity="center"
+                            android:text="♡" android:textSize="20sp" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
         </LinearLayout>
     </com.kihra.browser.PullFrame>
 

@@ -98,7 +98,8 @@ class SettingsActivity : AppCompatActivity() {
         sw(general, "Show only the site name in the address bar", "host_only", false)
         sw(general, "Scanlines (retro CRT look)", "scanlines", false)
         sw(general, "8-bit tap sounds", "sfx", false)
-        sw(general, "Mascot reactions (Kuu)", "mascot", true)
+        sw(general, "Show Kuu.exe (mascot window)", "mascot", true)
+        sw(general, "Download over Wi-Fi only", "dl_wifi", false)
         label(general, "Search engine")
         val names = Cfg.engines.keys.toList()
         val spinner = Spinner(this).apply {
@@ -191,10 +192,15 @@ class SettingsActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(dp(96), dp(96)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(6) }
         })
         mascot.addView(TextView(this).apply {
-            text = "Meet Kuu, a marshmallow bunny with a headset. She cheers when you block trackers, " +
-                "open lots of tabs, change looks, or browse late at night. Tap her bubble to dismiss it."
+            text = "Meet Kuu, a marshmallow bunny with a headset. Drag her by the title bar, tap her to pet her, " +
+                "and press the pencil to chat. She cheers when you block trackers or change looks, " +
+                "and she gets VERY angry if you open too many tabs. This switch is the only way to remove her: General.exe > Show Kuu.exe."
             textSize = 14f; setTextColor(INK); setPadding(0, dp(6), 0, 0)
         })
+
+        pxBtn(mascot, "Put Kuu back in her corner") {
+            p.edit().remove("kuu_fx").remove("kuu_fy").apply(); toast("Kuu moved back \u2661")
+        }
 
         // ---- Legal ----
         val legal = card(col, "Legal.exe")

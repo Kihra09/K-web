@@ -13,6 +13,7 @@ for f in (app / "res/layout").glob("*.xml"):
 problems, checks = [], 0
 for f in kt:
     s = f.read_text(encoding="utf-8")
+    code = re.sub(r'"(?:\\.|[^"\\\n])*"', '""', s)
     for i in sorted(set(re.findall(r"(?<!android\.)R\.id\.(\w+)", s))):
         checks += 1
         if i not in ids:
@@ -22,9 +23,9 @@ for f in kt:
         if l not in layouts:
             problems.append(f"{f.name}: R.layout.{l} missing")
     checks += 2
-    if s.count("{") != s.count("}"):
+    if code.count("{") != code.count("}"):
         problems.append(f"{f.name}: unbalanced braces")
-    if s.count("(") != s.count(")"):
+    if code.count("(") != code.count(")"):
         problems.append(f"{f.name}: unbalanced parentheses")
 
 # resource references (drawables, fonts, colors, styles, mipmaps)
@@ -35,11 +36,13 @@ for dd in res.glob("drawable*"):
 for dd in res.glob("mipmap*"):
     mipmaps |= {f.stem for f in dd.glob("*")}
 fonts = {f.stem for f in (res / "font").glob("*")} if (res / "font").exists() else set()
+xmls = {f.stem for f in (res / "xml").glob("*")} if (res / "xml").exists() else set()
+strings = set(re.findall(r'<string name="(\w+)"', (res / "values/strings.xml").read_text(encoding="utf-8"))) if (res / "values/strings.xml").exists() else set()
 colors = set(re.findall(r'<color name="(\w+)"', (res / "values/colors.xml").read_text(encoding="utf-8")))
 styles = set(re.findall(r'<style name="([\w.]+)"', (res / "values/styles.xml").read_text(encoding="utf-8")))
 for f in list(res.rglob("*.xml")) + [app / "AndroidManifest.xml"]:
     t = f.read_text(encoding="utf-8")
-    for kind, known in (("drawable", drawables), ("font", fonts), ("color", colors), ("style", styles), ("mipmap", mipmaps)):
+    for kind, known in (("drawable", drawables), ("font", fonts), ("color", colors), ("style", styles), ("mipmap", mipmaps), ("xml", xmls), ("string", strings)):
         for n in set(re.findall(r"@" + kind + r"/([\w.]+)", t)):
             checks += 1
             if n not in known:

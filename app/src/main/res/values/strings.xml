@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sc_new">New tab</string>
+    <string name="sc_private">Private tab</string>
+    <string name="sc_downloads">Downloads</string>
+</resources>

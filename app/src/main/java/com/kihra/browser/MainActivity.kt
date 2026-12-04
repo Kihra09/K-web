@@ -99,12 +99,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pullHint: TextView
     private lateinit var tint: View
     private lateinit var scan: View
-    private lateinit var mascotBox: LinearLayout
-    private lateinit var mascotImg: ImageView
-    private lateinit var mascotText: TextView
     private lateinit var sfx: Sfx
+    private lateinit var kuu: Kuu
     private var blocked = 0
-    private val hideMascot = Runnable { mascotBox.visibility = View.GONE }
     private val roleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
     private lateinit var findField: EditText
     private var androidPermCb: PermissionDelegate.Callback? = null
@@ -170,15 +167,14 @@ class MainActivity : AppCompatActivity() {
         pullHint = findViewById(R.id.pullHint)
         tint = findViewById(R.id.tint)
         scan = findViewById(R.id.scan)
-        mascotBox = findViewById(R.id.mascotBox)
-        mascotImg = findViewById(R.id.mascotImg)
-        mascotText = findViewById(R.id.mascotText)
         sfx = Sfx(this)
         blocked = p.getInt("blocked", 0)
+        kuu = Kuu(this, pullFrame, p, sfx, { KuuStats(tabs.size, blocked) }, { a -> kuuAction(a) })
+        kuu.start()
+        pullFrame.exclude = findViewById(R.id.kuuWin)
         scan.background = scanDrawable()
         pullHint.background = pixelBox(0xF2FFFFFF.toInt(), 0xFF4B2BC4.toInt(), 2)
         pullHint.setTextColor(0xFF4B2BC4.toInt())
-        mascotBox.setOnClickListener { mascotBox.visibility = View.GONE }
         pullFrame.canPull = { cur?.let { it.scrollY <= 0 && it.url.isNotEmpty() } == true && !fullscreen }
         pullFrame.onPull = { f ->
             pullHint.visibility = if (f > 0f) View.VISIBLE else View.GONE
@@ -258,11 +254,14 @@ class MainActivity : AppCompatActivity() {
             }
         }
         startupExtras()
+        resumeDownloads()
+        handleShortcut(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         intentTarget(intent)?.let { newTab(false, it) }
+        handleShortcut(intent)
     }
 
     override fun onResume() {
@@ -274,6 +273,8 @@ class MainActivity : AppCompatActivity() {
         if (p.getBoolean("keep_on", false)) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         sfx.enabled = p.getBoolean("sfx", false)
+        kuu.setVisible(p.getBoolean("mascot", true))
+        kuu.applyTheme(p.getInt("c_text", Cfg.D_TEXT), p.getInt("c_bar", Cfg.D_BAR), p.getInt("c_bg", Cfg.D_BG))
         scan.visibility = if (p.getBoolean("scanlines", false)) View.VISIBLE else View.GONE
         applyTint()
         val sig = listOf("c_bar", "c_text", "c_accent", "c_bg").joinToString(",") { p.getInt(it, 0).toString() } +
@@ -306,7 +307,7 @@ class MainActivity : AppCompatActivity() {
         attach(t)
         if (!popup) s.open(rt)
         tabs.add(t)
-        if (tabs.size == 6) mascotSay(Mood.PARTY, "So many tabs!! \u2661")
+        kuu.onTabs(tabs.size)
         sfx.blip()
         select(t)
         if (!popup && !url.isNullOrEmpty()) load(t, url)
@@ -346,6 +347,7 @@ class MainActivity : AppCompatActivity() {
         else if (cur === t) select(tabs[minOf(idx, tabs.size - 1)])
         t.session.close()
         sfx.pop()
+        kuu.onTabs(tabs.size)
         refreshUi()
     }
 
@@ -453,6 +455,7 @@ class MainActivity : AppCompatActivity() {
                 el.linkUri?.let { l ->
                     add("Open in new tab") { newTab(t.private, l) }
                     add("Open in private tab") { newTab(true, l) }
+                    add("Download link") { download(l, null, null) }
                     add("Copy link") { copy(l) }
                     add("Share link") { share(l) }
                 }
@@ -610,29 +613,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun downloadResponse(r: WebResponse) {
         val cd = r.headers.entries.firstOrNull { it.key.equals("content-disposition", true) }?.value
-        val mime = r.headers.entries.firstOrNull { it.key.equals("content-type", true) }?.value?.substringBefore(';')
-        val body = r.body
-        if (body == null) { download(r.uri, cd, mime); return }
+        val mime = (r.headers.entries.firstOrNull { it.key.equals("content-type", true) }?.value ?: "").substringBefore(';')
+        val len = r.headers.entries.firstOrNull { it.key.equals("content-length", true) }?.value?.toLongOrNull() ?: -1L
         val name = URLUtil.guessFileName(r.uri, cd, mime)
+        DownloadHub.enqueue(this, r.uri, name, mime, len, cur?.url ?: "", r.body)
+        kuu.say(Mood.HAPPY, "download started! i'll keep it safe \u2661")
         toast("Downloading $name")
-        Thread {
-            var ok = false
-            try {
-                val cv = ContentValues().apply {
-                    put(MediaStore.Downloads.DISPLAY_NAME, name)
-                    if (!mime.isNullOrEmpty()) put(MediaStore.Downloads.MIME_TYPE, mime)
-                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
-                    put(MediaStore.Downloads.IS_PENDING, 1)
-                }
-                val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv)!!
-                contentResolver.openOutputStream(uri)!!.use { o -> body.use { it.copyTo(o) } }
-                cv.clear()
-                cv.put(MediaStore.Downloads.IS_PENDING, 0)
-                contentResolver.update(uri, cv, null, null)
-                ok = true
-            } catch (e: Exception) { }
-            runOnUiThread { toast(if (ok) "Saved $name to Downloads" else "Download failed") }
-        }.start()
     }
 
     private fun findIn(flags: Int) {
@@ -664,16 +650,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun download(url: String, cd: String?, mime: String?) {
         if (!url.startsWith("http")) { toast("Can't download this link type"); return }
-        try {
-            val name = URLUtil.guessFileName(url, cd, mime)
-            val req = DownloadManager.Request(Uri.parse(url))
-                .setTitle(name)
-                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
-            if (!mime.isNullOrEmpty()) req.setMimeType(mime.substringBefore(';'))
-            (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(req)
-            toast("Downloading $name")
-        } catch (e: Exception) { toast("Download failed") }
+        val name = URLUtil.guessFileName(url, cd, mime)
+        DownloadHub.enqueue(this, url, name, (mime ?: "").substringBefore(';'), -1L, cur?.url ?: "", null)
+        kuu.say(Mood.HAPPY, "download started! i'll keep it safe \u2661")
+        toast("Added to Downloads \u2661")
     }
 
     private fun copy(text: String) {
@@ -755,7 +735,7 @@ class MainActivity : AppCompatActivity() {
                 3 -> toggleBookmark()
                 4 -> listLauncher.launch(Intent(this, ListScreenActivity::class.java).putExtra("kind", "bookmarks"))
                 5 -> listLauncher.launch(Intent(this, ListScreenActivity::class.java).putExtra("kind", "history"))
-                6 -> startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS))
+                6 -> listLauncher.launch(Intent(this, DownloadsActivity::class.java))
                 7 -> cur?.let { c -> toggleDesktop(c) }
                 8 -> cur?.takeIf { c -> c.url.isNotEmpty() }?.let { c -> share(c.url) }
                 9 -> startActivity(Intent(this, SettingsActivity::class.java))
@@ -818,21 +798,62 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- mascot, tint, scanlines, swipe, default browser ----------
 
-    private fun mascotSay(mood: Mood, text: String) {
-        if (!p.getBoolean("mascot", true)) return
-        val d = ContextCompat.getDrawable(this, mood.res)
-        (d as? BitmapDrawable)?.isFilterBitmap = false
-        mascotImg.setImageDrawable(d)
-        mascotText.text = text
-        mascotText.setTextColor(0xFF4B2BC4.toInt())
-        mascotText.background = pixelBox(0xF2FFFFFF.toInt(), 0xFF4B2BC4.toInt(), 2)
-        mascotBox.visibility = View.VISIBLE
-        handler.removeCallbacks(hideMascot)
-        handler.postDelayed(hideMascot, 4200)
-        sfx.chime()
+    private fun mascotSay(mood: Mood, text: String) { kuu.say(mood, text) }
+
+    private fun kuuAction(a: String) {
+        when (a) {
+            "newtab" -> newHomeTab()
+            "private" -> newTab(true)
+            "tint" -> cycleTint()
+            "downloads" -> listLauncher.launch(Intent(this, DownloadsActivity::class.java))
+            "settings" -> startActivity(Intent(this, SettingsActivity::class.java))
+            "bookmark" -> toggleBookmark()
+            "random" -> newTab(false, "https://en.wikipedia.org/wiki/Special:Random")
+        }
+    }
+
+    private fun handleShortcut(i: Intent?) {
+        when (i?.action) {
+            "kweb.NEW_TAB" -> newHomeTab()
+            "kweb.NEW_PRIVATE" -> newTab(true)
+            "kweb.DOWNLOADS" -> listLauncher.launch(Intent(this, DownloadsActivity::class.java))
+        }
+    }
+
+    private fun resumeDownloads() {
+        val pending = Db(this).listDownloads().any { it.status == "DOWNLOADING" || it.status == "WAITING" || it.status == "QUEUED" }
+        if (pending) DownloadHub.send(this, DownloadService.ACT_RESUME_ALL)
     }
 
     private fun startupExtras() {
+        if (!p.getBoolean("kuu_asked", false)) {
+            handler.postDelayed({
+                if (isFinishing) return@postDelayed
+                AlertDialog.Builder(this).setTitle("Meet Kuu \u2661")
+                    .setMessage("Kuu.exe is a little bunny who lives in your browser, reacts to what you do and chats with you. " +
+                        "Want her around? (You can change this any time in Settings.)")
+                    .setCancelable(false)
+                    .setPositiveButton("Yes, keep Kuu \u2661") { _, _ -> p.edit().putBoolean("mascot", true).apply() }
+                    .setNegativeButton("No thanks") { _, _ ->
+                        p.edit().putBoolean("mascot", false).apply()
+                        kuu.setVisible(false)
+                        toast("Kuu is off. Bring her back in Settings anytime.")
+                    }
+                    .setOnDismissListener {
+                        p.edit().putBoolean("kuu_asked", true).apply()
+                        kuu.setVisible(p.getBoolean("mascot", true))
+                        introKuu()
+                        maybeAskDefault()
+                    }
+                    .show()
+            }, 700)
+        } else {
+            introKuu()
+            maybeAskDefault()
+        }
+    }
+
+    private fun introKuu() {
         val cal = Calendar.getInstance()
         val hour = cal.get(Calendar.HOUR_OF_DAY)
         val today = cal.get(Calendar.DAY_OF_YEAR).toString()
@@ -842,20 +863,22 @@ class MainActivity : AppCompatActivity() {
                 mascotSay(Mood.SLEEPY, "It's so late... sleepy browsing? \u2661")
             } else if (!p.getBoolean("greeted", false)) {
                 p.edit().putBoolean("greeted", true).apply()
-                mascotSay(Mood.HAPPY, "Hi hi! I'm Kuu, your browsing buddy \u2661")
+                mascotSay(Mood.HAPPY, "Hi hi! I'm Kuu, your browsing buddy \u2661 tap me!")
             }
-        }, 1200)
-        if (!p.getBoolean("asked_default", false)) {
-            p.edit().putBoolean("asked_default", true).apply()
-            handler.postDelayed({
-                if (!isFinishing) {
-                    AlertDialog.Builder(this).setTitle("Make K-web your default browser? \u2661")
-                        .setMessage("Links from other apps will open in K-web.")
-                        .setPositiveButton("Yes please") { _, _ -> askDefaultBrowser() }
-                        .setNegativeButton("Later", null).show()
-                }
-            }, 2600)
-        }
+        }, 900)
+    }
+
+    private fun maybeAskDefault() {
+        if (p.getBoolean("asked_default", false)) return
+        p.edit().putBoolean("asked_default", true).apply()
+        handler.postDelayed({
+            if (!isFinishing) {
+                AlertDialog.Builder(this).setTitle("Make K-web your default browser? \u2661")
+                    .setMessage("Links from other apps will open in K-web.")
+                    .setPositiveButton("Yes please") { _, _ -> askDefaultBrowser() }
+                    .setNegativeButton("Later", null).show()
+            }
+        }, 1500)
     }
 
     private fun askDefaultBrowser() {
@@ -1017,5 +1040,8 @@ enum class Mood(val res: Int) {
     SLEEPY(R.drawable.mascot_sleepy),
     SHIELD(R.drawable.mascot_shield),
     PARTY(R.drawable.mascot_party),
-    SPARKLE(R.drawable.mascot_sparkle)
+    SPARKLE(R.drawable.mascot_sparkle),
+    ANGRY(R.drawable.mascot_angry),
+    BLUSH(R.drawable.mascot_blush),
+    SAD(R.drawable.mascot_sad)
 }

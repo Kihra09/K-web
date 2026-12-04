@@ -1,5 +1,11 @@
 # K-web changelog (Tempo)
 
+## update12 - v1.11.0
+- Vex: Kuu.exe is now a permanent, draggable window (position remembered), tap to pet (levels: stranger > friend > bestie > soulmate), pencil button to chat with scripted replies written by Kihra, minimize button, angry when 8+ tabs, nervous at 6, calm again at 5; she can only be removed in Settings or by "No thanks" at first launch
+- Vex: real download manager. Data goes to a private .part file and only appears in Downloads when complete; after signal loss it auto-resumes with HTTP Range requests; pause/resume/cancel/retry, progress, speed, ETA, notifications, Wi-Fi-only option, restart recovery; new Downloads.exe screen
+- Tempo: launcher shortcuts (New tab, Private tab, Downloads); "Download link" in the link menu
+- Glitch: new APIs this round: ServiceCompat.startForeground, NotificationChannel, MediaStore.Downloads from a service
+
 ## update11 - v1.10.0
 - Vex: night tint (warm/dark) from the menu; scanlines; 8-bit tap sounds (original, off by default); swipe the address bar to switch tabs; pull down at the top of a page to refresh; speed-dial tiles can be long-pressed to remove; private tabs get a moon badge
 - Vex + Pixel: Kuu, an original pixel mascot in 5 moods, reacts to blocked trackers, many tabs, theme switches and late-night browsing

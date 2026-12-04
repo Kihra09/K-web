@@ -1,0 +1,343 @@
+package com.kihra.browser
+
+import android.content.SharedPreferences
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import java.util.Calendar
+import kotlin.random.Random
+
+class KuuStats(val tabs: Int, val blocked: Int)
+
+/** Kuu.exe: a permanent, draggable mascot window. Tap her to pet, press the pencil to chat. */
+class Kuu(
+    private val act: AppCompatActivity,
+    private val host: FrameLayout,
+    private val p: SharedPreferences,
+    private val sfx: Sfx,
+    private val stats: () -> KuuStats,
+    private val doAction: (String) -> Unit
+) {
+    companion object {
+        const val ANGRY_AT = 8
+        const val CALM_AT = 5
+        const val NERVOUS_AT = 6
+    }
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val win: LinearLayout = host.findViewById(R.id.kuuWin)
+    private val title: LinearLayout = host.findViewById(R.id.kuuTitle)
+    private val titleText: TextView = host.findViewById(R.id.kuuTitleText)
+    private val chatBtn: TextView = host.findViewById(R.id.kuuChatBtn)
+    private val minBtn: TextView = host.findViewById(R.id.kuuMinBtn)
+    private val body: LinearLayout = host.findViewById(R.id.kuuBody)
+    private val say: TextView = host.findViewById(R.id.kuuSay)
+    private val img: ImageView = host.findViewById(R.id.kuuImg)
+    private val lvl: TextView = host.findViewById(R.id.kuuLvl)
+    private val chat: LinearLayout = host.findViewById(R.id.kuuChat)
+    private val chips: LinearLayout = host.findViewById(R.id.kuuChips)
+    private val input: EditText = host.findViewById(R.id.kuuInput)
+    private val send: TextView = host.findViewById(R.id.kuuSend)
+
+    private var mini = p.getBoolean("kuu_mini", false)
+    private var angry = false
+    private var lastScold = 0L
+    private var mood = Mood.HAPPY
+    private var anim: ObjectAnimator? = null
+    private var ink = Cfg.D_TEXT
+    private val revert = Runnable { setMood(baseMood()) }
+
+    private fun px(n: Int) = (n * act.resources.displayMetrics.density).toInt()
+
+    private fun box(fill: Int, stroke: Int, w: Int = 2): GradientDrawable =
+        GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; setColor(fill); setStroke(px(w), stroke) }
+
+    fun start() {
+        title.setOnTouchListener(dragger(null))
+        img.setOnTouchListener(dragger { pet() })
+        chatBtn.setOnClickListener { toggleChat() }
+        minBtn.setOnClickListener {
+            mini = !mini
+            p.edit().putBoolean("kuu_mini", mini).apply()
+            if (mini) closeChat()
+            applyMini()
+        }
+        send.setOnClickListener { submit() }
+        input.setOnEditorActionListener { _, _, _ -> submit(); true }
+        buildChips()
+        host.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, orr, ob ->
+            if (r - l != orr - ol || b - t != ob - ot) place()
+        }
+        win.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, orr, ob ->
+            if (r - l != orr - ol || b - t != ob - ot) place()
+        }
+        applyMini()
+        updateLevel()
+        say.text = "hi hi \u2661 tap me!"
+        setMood(baseMood())
+        win.visibility = if (p.getBoolean("mascot", true)) View.VISIBLE else View.GONE
+        place()
+    }
+
+    // ---------- looks ----------
+
+    fun applyTheme(inkColor: Int, bar: Int, bg: Int) {
+        ink = inkColor
+        val shadow = (inkColor and 0x00FFFFFF) or 0x66000000
+        val d = px(4)
+        val l = LayerDrawable(arrayOf(GradientDrawable().apply { setColor(shadow) }, box(bg, inkColor, 3)))
+        l.setLayerInset(0, d, d, 0, 0)
+        l.setLayerInset(1, 0, 0, d, d)
+        win.background = l
+        win.setPadding(0, 0, d, d)
+        title.setBackgroundColor(bar)
+        titleText.setTextColor(inkColor); chatBtn.setTextColor(inkColor); minBtn.setTextColor(inkColor)
+        say.setTextColor(0xFF4B2BC4.toInt())
+        say.background = box(0xF2FFFFFF.toInt(), 0xFF4B2BC4.toInt(), 2)
+        lvl.setTextColor(inkColor)
+        input.setTextColor(0xFF4B2BC4.toInt())
+        input.setHintTextColor(0xFF9A86D8.toInt())
+        input.background = box(0xF2FFFFFF.toInt(), 0xFF4B2BC4.toInt(), 2)
+        send.setTextColor(0xFF4B2BC4.toInt())
+        send.background = box(0xFFFFD1F0.toInt(), 0xFF4B2BC4.toInt(), 2)
+        for (i in 0 until chips.childCount) styleChip(chips.getChildAt(i) as TextView)
+    }
+
+    private fun styleChip(c: TextView) {
+        c.setTextColor(0xFF4B2BC4.toInt())
+        c.background = box(0xFFFFD1F0.toInt(), 0xFF4B2BC4.toInt(), 2)
+    }
+
+    private fun buildChips() {
+        for (s in listOf("hi", "how are you?", "tell me a joke", "how many trackers?", "I'm bored", "night tint", "help")) {
+            val c = TextView(act).apply {
+                text = s; textSize = 12f
+                setPadding(px(8), px(5), px(8), px(5))
+            }
+            styleChip(c)
+            c.setOnClickListener { input.setText(s); submit() }
+            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            lp.marginEnd = px(5)
+            chips.addView(c, lp)
+        }
+    }
+
+    private fun applyMini() {
+        titleText.text = if (mini) "\u2661" else "\u2661 Kuu.exe"
+        chatBtn.visibility = if (mini) View.GONE else View.VISIBLE
+        minBtn.text = if (mini) "\u25A2" else "_"
+        say.visibility = if (mini) View.GONE else View.VISIBLE
+        lvl.visibility = if (mini) View.GONE else View.VISIBLE
+        val size = px(if (mini) 56 else 84)
+        img.layoutParams = img.layoutParams.apply { width = size; height = size }
+        win.post { place() }
+    }
+
+    private fun setMood(m: Mood) {
+        mood = m
+        val d = ContextCompat.getDrawable(act, m.res)
+        (d as? BitmapDrawable)?.isFilterBitmap = false
+        img.setImageDrawable(d)
+        anim?.cancel()
+        img.translationY = 0f
+        img.rotation = 0f
+        anim = if (m == Mood.ANGRY) {
+            ObjectAnimator.ofFloat(img, "rotation", -5f, 5f).apply {
+                duration = 90; repeatMode = ValueAnimator.REVERSE; repeatCount = ValueAnimator.INFINITE; start()
+            }
+        } else {
+            ObjectAnimator.ofFloat(img, "translationY", 0f, -px(3).toFloat()).apply {
+                duration = 750; repeatMode = ValueAnimator.REVERSE; repeatCount = ValueAnimator.INFINITE; start()
+            }
+        }
+    }
+
+    private fun baseMood(): Mood {
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        return if (angry) Mood.ANGRY else if (hour in 0..4) Mood.SLEEPY else Mood.HAPPY
+    }
+
+    // ---------- speaking ----------
+
+    fun say(m: Mood, text: String) {
+        if (!p.getBoolean("mascot", true)) return
+        say.text = text
+        setMood(m)
+        sfx.chime()
+        handler.removeCallbacks(revert)
+        handler.postDelayed(revert, 5200)
+    }
+
+    fun setVisible(v: Boolean) {
+        win.visibility = if (v) View.VISIBLE else View.GONE
+        if (v) place()
+    }
+
+    fun resetPosition() {
+        p.edit().remove("kuu_fx").remove("kuu_fy").apply()
+        place()
+    }
+
+    // ---------- tabs ----------
+
+    fun onTabs(n: Int) {
+        if (n >= ANGRY_AT) {
+            val now = SystemClock.uptimeMillis()
+            if (!angry || now - lastScold > 9000) {
+                val pool = if (n >= ANGRY_AT + 4) KuuBrain.SCOLD_HARD else KuuBrain.SCOLD
+                angry = true
+                lastScold = now
+                say(Mood.ANGRY, pool[Random.nextInt(pool.size)])
+            }
+        } else if (angry && n <= CALM_AT) {
+            angry = false
+            say(Mood.HAPPY, KuuBrain.CALM[Random.nextInt(KuuBrain.CALM.size)])
+        } else if (!angry && n == NERVOUS_AT) {
+            say(Mood.SAD, KuuBrain.NERVOUS[Random.nextInt(KuuBrain.NERVOUS.size)])
+        }
+    }
+
+    // ---------- petting ----------
+
+    private fun pet() {
+        val st = stats()
+        if (st.tabs >= ANGRY_AT + 4) {
+            say(Mood.ANGRY, KuuBrain.NO_PET[Random.nextInt(KuuBrain.NO_PET.size)])
+            return
+        }
+        val before = p.getInt("kuu_pets", 0)
+        val n = before + 1
+        p.edit().putInt("kuu_pets", n).apply()
+        sfx.blip()
+        heart()
+        img.animate().scaleX(1.15f).scaleY(1.15f).setDuration(90).withEndAction {
+            img.animate().scaleX(1f).scaleY(1f).setDuration(90).start()
+        }.start()
+        val lb = KuuBrain.level(before)
+        val ln = KuuBrain.level(n)
+        updateLevel()
+        when {
+            ln > lb -> say(Mood.SPARKLE, "we're ${KuuBrain.LEVELS[ln]}s now!! \u2661")
+            st.tabs >= ANGRY_AT -> say(Mood.BLUSH, "...fine, but close some tabs. \u2661")
+            else -> say(Mood.BLUSH, KuuBrain.PET_LINES[Random.nextInt(KuuBrain.PET_LINES.size)])
+        }
+    }
+
+    private fun updateLevel() {
+        val pets = p.getInt("kuu_pets", 0)
+        lvl.text = "\u2661 " + KuuBrain.LEVELS[KuuBrain.level(pets)] + "  \u00B7  " + pets + " pets"
+    }
+
+    private fun heart() {
+        val h = TextView(act).apply {
+            text = "\u2665"; textSize = 22f; setTextColor(0xFFFF5FBF.toInt())
+        }
+        host.addView(h, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        h.translationX = win.translationX + win.width / 2f + Random.nextInt(-px(24), px(24))
+        h.translationY = win.translationY + body.top + img.top
+        h.animate().translationYBy(-px(70).toFloat()).alpha(0f).setDuration(750)
+            .withEndAction { host.removeView(h) }.start()
+    }
+
+    // ---------- chat ----------
+
+    private fun toggleChat() {
+        if (chat.visibility == View.VISIBLE) closeChat() else openChat()
+    }
+
+    private fun openChat() {
+        if (mini) { mini = false; p.edit().putBoolean("kuu_mini", false).apply(); applyMini() }
+        chat.visibility = View.VISIBLE
+        input.requestFocus()
+        (act.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(input, 0)
+        win.post { place() }
+    }
+
+    private fun closeChat() {
+        chat.visibility = View.GONE
+        (act.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+            .hideSoftInputFromWindow(input.windowToken, 0)
+        win.post { place() }
+    }
+
+    private fun submit() {
+        val text = input.text.toString().trim()
+        if (text.isEmpty()) return
+        input.setText("")
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val r = KuuBrain.reply(text, stats(), KuuBrain.level(p.getInt("kuu_pets", 0)), hour)
+        say(r.mood, r.text)
+        if (r.mood == Mood.BLUSH) heart()
+        r.action?.let { doAction(it) }
+    }
+
+    // ---------- dragging ----------
+
+    private fun maxX() = (host.width - win.width).coerceAtLeast(0).toFloat()
+    private fun maxY() = (host.height - win.height).coerceAtLeast(0).toFloat()
+
+    private fun place() {
+        if (host.width == 0 || win.width == 0) return
+        win.translationX = p.getFloat("kuu_fx", 0.97f).coerceIn(0f, 1f) * maxX()
+        win.translationY = p.getFloat("kuu_fy", 0.88f).coerceIn(0f, 1f) * maxY()
+    }
+
+    private fun savePos() {
+        val mx = maxX()
+        val my = maxY()
+        p.edit().putFloat("kuu_fx", if (mx > 0) win.translationX / mx else 1f)
+            .putFloat("kuu_fy", if (my > 0) win.translationY / my else 1f).apply()
+    }
+
+    private fun dragger(onTap: (() -> Unit)?): View.OnTouchListener {
+        var sx = 0f
+        var sy = 0f
+        var wx = 0f
+        var wy = 0f
+        var moved = false
+        val slop = ViewConfiguration.get(act).scaledTouchSlop
+        return View.OnTouchListener { _, ev ->
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    sx = ev.rawX; sy = ev.rawY; wx = win.translationX; wy = win.translationY; moved = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = ev.rawX - sx
+                    val dy = ev.rawY - sy
+                    if (!moved && (Math.abs(dx) > slop || Math.abs(dy) > slop)) moved = true
+                    if (moved) {
+                        win.translationX = (wx + dx).coerceIn(0f, maxX())
+                        win.translationY = (wy + dy).coerceIn(0f, maxY())
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (moved) savePos() else onTap?.invoke()
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    if (moved) savePos()
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+}
