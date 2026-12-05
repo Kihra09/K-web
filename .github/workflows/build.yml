@@ -67,6 +67,12 @@ jobs:
           unzip -q -o /tmp/ubo.xpi -d app/src/main/assets/ublock
           echo "uBlock bundled: $(ls app/src/main/assets/ublock | wc -l) entries" | tee /tmp/ubo.txt
 
+      - name: Bundle changelog (What's new screen)
+        shell: bash
+        run: |
+          mkdir -p app/src/main/assets
+          cp CHANGELOG.md app/src/main/assets/CHANGELOG.md
+
       - name: Ensure signing key
         shell: bash
         run: |
@@ -145,6 +151,24 @@ jobs:
             build-log.txt
             gradle-full.txt
           if-no-files-found: ignore
+
+      - name: Publish GitHub Release
+        if: success()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          TAG="v$VER"
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          cp "$APK" "K-web-$VER.apk"
+          awk '/^## /{n++} n==1' CHANGELOG.md > /tmp/notes.md
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "K-web-$VER.apk" --clobber
+          else
+            gh release create "$TAG" "K-web-$VER.apk" --title "K-web $VER" --notes-file /tmp/notes.md --target "$GITHUB_SHA"
+          fi
+          echo "Release: https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" | tee -a /tmp/ubo.txt
 
       - uses: actions/upload-artifact@v4
         if: success()

@@ -36,6 +36,13 @@ object Cfg {
     val ZOOMS = floatArrayOf(0.8f, 1.0f, 1.2f, 1.5f, 2.0f)
     fun zoomFactor(p: SharedPreferences): Float = ZOOMS[p.getInt("zoom", 1).coerceIn(0, ZOOMS.size - 1)]
 
+    /** Latest section of CHANGELOG.md (copied into assets at build time). */
+    fun whatsNew(ctx: Context): String = try {
+        val t = ctx.assets.open("CHANGELOG.md").bufferedReader().use { it.readText() }
+        val parts = t.split(Regex("(?m)^## "))
+        if (parts.size > 1) parts[1].trim() else t.trim()
+    } catch (e: Exception) { "" }
+
     fun prefs(c: Context): SharedPreferences = c.getSharedPreferences("kihra", Context.MODE_PRIVATE)
 
     fun searchUrl(p: SharedPreferences, q: String): String {

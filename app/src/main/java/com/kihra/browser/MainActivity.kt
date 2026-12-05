@@ -11,6 +11,7 @@ import android.graphics.ImageDecoder
 import android.graphics.Typeface
 import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.LayerDrawable
 import android.net.Uri
 import android.content.ContentValues
@@ -238,7 +239,7 @@ class MainActivity : AppCompatActivity() {
         winFull = p.getBoolean("win_full", false)
         gecko.setAutofillEnabled(true)
         blocked = p.getInt("blocked", 0)
-        kuu = Kuu(this, pullFrame, p, sfx, { KuuStats(tabs.size, blocked) }, { a -> kuuAction(a) })
+        kuu = Kuu(this, pullFrame, p, sfx, { KuuStats(tabs.size, blocked, if (p.getBoolean("kuu_see_page", false) && cur?.private != true) (cur?.title ?: "") else "") }, { a -> kuuAction(a) })
         kuu.start()
         pullFrame.exclude = findViewById(R.id.kuuWin)
         tabsPanel = TabsPanel(
@@ -600,6 +601,9 @@ class MainActivity : AppCompatActivity() {
                     add("Save image") { download(src, null, null) }
                     add("Open image in new tab") { newTab(t.private, src) }
                 }
+                if (el.type == ContentDelegate.ContextElement.TYPE_VIDEO || el.type == ContentDelegate.ContextElement.TYPE_AUDIO) {
+                    el.srcUri?.let { src -> add("Save this video/audio") { download(src, null, null) } }
+                }
                 if (labels.isEmpty()) return
                 AlertDialog.Builder(this@MainActivity)
                     .setItems(labels.toTypedArray()) { _, i -> actions[i]() }.show()
@@ -768,7 +772,7 @@ class MainActivity : AppCompatActivity() {
         val cd = r.headers.entries.firstOrNull { it.key.equals("content-disposition", true) }?.value
         val mime = (r.headers.entries.firstOrNull { it.key.equals("content-type", true) }?.value ?: "").substringBefore(';')
         val len = r.headers.entries.firstOrNull { it.key.equals("content-length", true) }?.value?.toLongOrNull() ?: -1L
-        val name = URLUtil.guessFileName(r.uri, cd, mime)
+        val name = FileNames.name(r.uri, cd, mime)
         DownloadHub.enqueue(this, r.uri, name, mime, len, cur?.url ?: "", r.body)
         kuu.say(Mood.HAPPY, "download started! i'll keep it safe \u2661")
         toast("Downloading $name")
@@ -802,8 +806,9 @@ class MainActivity : AppCompatActivity() {
     // ---------- downloads / share ----------
 
     private fun download(url: String, cd: String?, mime: String?) {
+        if (url.startsWith("blob:")) { toast("This site streams its video in small pieces, so there's no single file to save"); return }
         if (!url.startsWith("http")) { toast("Can't download this link type"); return }
-        val name = URLUtil.guessFileName(url, cd, mime)
+        val name = FileNames.name(url, cd, mime)
         DownloadHub.enqueue(this, url, name, (mime ?: "").substringBefore(';'), -1L, cur?.url ?: "", null)
         kuu.say(Mood.HAPPY, "download started! i'll keep it safe \u2661")
         toast("Added to Downloads \u2661")
@@ -988,8 +993,21 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun showWhatsNew() {
+        val notes = Cfg.whatsNew(this)
+        if (notes.isEmpty()) return
+        AlertDialog.Builder(this).setTitle("What's new \u2661").setMessage(notes)
+            .setPositiveButton("Yay", null).show()
+    }
+
     private fun introKuu() {
         checkCrash()
+        val ver = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
+        val last = p.getString("last_ver", null)
+        if (last != null && last != ver) {
+            handler.postDelayed({ if (!isFinishing) { showWhatsNew(); kuu.say(Mood.PARTY, "new update! \u2661") } }, 1800)
+        }
+        p.edit().putString("last_ver", ver).apply()
         val cal = Calendar.getInstance()
         val hour = cal.get(Calendar.HOUR_OF_DAY)
         val today = cal.get(Calendar.DAY_OF_YEAR).toString()
@@ -1115,8 +1133,13 @@ class MainActivity : AppCompatActivity() {
         tbClock.setTextColor(ink)
         winTitleBar.setBackgroundColor(barC)
         winTitle.setTextColor(ink)
-        for (b in listOf(winMin, winMax)) { b.setTextColor(ink); b.background = pixelBox(bg, ink, 2) }
-        winClose.setTextColor(ink); winClose.background = pixelBox(0xFFFF9AD8.toInt(), ink, 2)
+        // small to look at, big to tap: the drawn box is inset inside a 46x40dp touch area
+        for (b in listOf(winMin, winMax)) {
+            b.setTextColor(ink)
+            b.background = InsetDrawable(pixelBox(bg, ink, 2), px(7), px(6), px(7), px(6))
+        }
+        winClose.setTextColor(ink)
+        winClose.background = InsetDrawable(pixelBox(0xFFFF9AD8.toInt(), ink, 2), px(7), px(6), px(7), px(6))
         fsRestore.setTextColor(ink); fsRestore.background = pixelBox(0xE6FFD1F0.toInt(), ink, 2)
     }
 
@@ -1125,7 +1148,8 @@ class MainActivity : AppCompatActivity() {
         winMax.setOnClickListener { setWinFull(true) }
         winClose.setOnClickListener { exitApp() }
         fsRestore.setOnClickListener { setWinFull(false) }
-        tbStart.setOnClickListener { showMenu(tbStart) }
+        tbStart.setOnClickListener { goHome() }
+        tbStart.setOnLongClickListener { showMenu(tbStart); true }
         warnBack.setOnClickListener { hideWarning() }
         warnGo.setOnClickListener {
             val h = hostOf(warnUrl)
@@ -1135,6 +1159,18 @@ class MainActivity : AppCompatActivity() {
                 if (tabs.contains(t)) { t.url = warnUrl; t.title = ""; t.session.loadUri(warnUrl); refreshUi() }
             }
         }
+    }
+
+    /** START = home: your homepage if you set one, otherwise the K-web start page. */
+    private fun goHome() {
+        val t = cur
+        if (t == null) { newTab(false); return }
+        sfx.blip()
+        tabsPanel.close()
+        hideWarning()
+        val h = p.getString("home", "") ?: ""
+        if (h.isNotBlank()) load(t, Cfg.resolve(p, h))
+        else { t.url = ""; t.title = ""; t.session.loadUri("about:blank"); refreshUi() }
     }
 
     private fun setWinFull(on: Boolean) {

@@ -155,6 +155,11 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "kihra.db", null, 3) {
         writableDatabase.update("downloads", cv, "id=?", arrayOf(id.toString()))
     }
 
+    fun setName(id: Long, name: String) {
+        val cv = ContentValues().apply { put("name", name) }
+        writableDatabase.update("downloads", cv, "id=?", arrayOf(id.toString()))
+    }
+
     fun finishDownload(id: Long, finalUri: String, size: Long) {
         val cv = ContentValues().apply {
             put("status", "DONE"); put("final_uri", finalUri); put("done", size); put("total", size); put("error", "")

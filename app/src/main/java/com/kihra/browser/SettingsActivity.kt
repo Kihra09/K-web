@@ -66,6 +66,29 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
+    private fun askKey() {
+        askText("API key", "", false, true) { v ->
+            SecureStore.put(this, "ai_key", v)
+            toast(if (v.isBlank()) "Key removed" else "Key saved (encrypted) \u2661")
+        }
+    }
+
+    private fun askText(title: String, initial: String, multiline: Boolean, secret: Boolean, onSave: (String) -> Unit) {
+        val input = EditText(this).apply {
+            setText(initial)
+            inputType = when {
+                secret -> android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                multiline -> android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                else -> android.text.InputType.TYPE_CLASS_TEXT
+            }
+            if (multiline) { minLines = 6; gravity = Gravity.TOP }
+        }
+        val wrap = FrameLayout(this).apply { setPadding(dp(20), dp(8), dp(20), 0); addView(input) }
+        AlertDialog.Builder(this).setTitle(title).setView(wrap)
+            .setPositiveButton("Save") { _, _ -> onSave(input.text.toString().trim()) }
+            .setNegativeButton("Cancel", null).show()
+    }
+
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
 
     private fun box(fill: Int, stroke: Int, w: Int = 3): GradientDrawable =
@@ -195,6 +218,78 @@ class SettingsActivity : AppCompatActivity() {
             File(filesDir, "theme_bg").delete(); toast("Theme reset")
         }
 
+        // ---- Kuu AI ----
+        val ai = card(col, "KuuAI.exe")
+        ai.addView(TextView(this).apply {
+            text = "Let Kuu really talk with you, with her own saved personality and memory. You bring your own API key. " +
+                "Your messages go to the AI company you pick (never to K-web). Her chat and memories stay on this phone."
+            textSize = 13f; setTextColor(SOFT); setPadding(0, dp(4), 0, dp(6))
+        })
+        var aiBusy = false
+        val aiStates = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+        ai.addView(SwitchCompat(this).apply {
+            text = "Talk with AI"; textSize = 15f; setTextColor(INK)
+            isChecked = p.getBoolean("kuu_ai", false)
+            setPadding(0, dp(10), 0, dp(10))
+            thumbTintList = ColorStateList(aiStates, intArrayOf(0xFFFF7ED8.toInt(), 0xFFB9A6D9.toInt()))
+            trackTintList = ColorStateList(aiStates, intArrayOf(0xFFFFC4EE.toInt(), 0xFFE3D6F2.toInt()))
+            setOnCheckedChangeListener { btn, c ->
+                if (!aiBusy) {
+                    if (c && !p.getBoolean("kuu_ai_ok", false)) {
+                        aiBusy = true; btn.isChecked = false; aiBusy = false
+                        AlertDialog.Builder(this@SettingsActivity).setTitle("Before Kuu can talk \u2661")
+                            .setMessage("When this is on, what you say to Kuu (plus a few stats like tab count and the time) is sent to the AI provider you choose, using your own key. K-web has no servers and never sees it.")
+                            .setPositiveButton("I understand") { _, _ ->
+                                p.edit().putBoolean("kuu_ai_ok", true).putBoolean("kuu_ai", true).apply()
+                                aiBusy = true; btn.isChecked = true; aiBusy = false
+                                if (SecureStore.get(this@SettingsActivity, "ai_key").isNullOrBlank()) askKey()
+                            }
+                            .setNegativeButton("Not now", null).show()
+                    } else {
+                        p.edit().putBoolean("kuu_ai", c).apply()
+                    }
+                }
+            }
+        })
+        var modelBtn: Button? = null
+        var provBtn: Button? = null
+        fun provLabel() = "Provider: " + (if (KuuAi.provider(p) == "openai") "OpenAI-compatible" else "Anthropic (Claude)") + " (tap to switch)"
+        fun modelLabel() = "Model: " + KuuAi.model(p) + " (tap to change)"
+        provBtn = pxBtn(ai, provLabel()) {
+            p.edit().putString("ai_provider", if (KuuAi.provider(p) == "openai") "anthropic" else "openai").apply()
+            provBtn?.text = provLabel()
+            modelBtn?.text = modelLabel()
+        }
+        modelBtn = pxBtn(ai, modelLabel()) {
+            askText("Model name", KuuAi.model(p), false, false) { v ->
+                p.edit().putString("ai_model_" + KuuAi.provider(p), v).apply()
+                modelBtn?.text = modelLabel()
+            }
+        }
+        pxBtn(ai, "API key (tap to set or remove)") { askKey() }
+        pxBtn(ai, "API address (OpenAI-compatible only)") {
+            askText("API address", p.getString("ai_base", null) ?: KuuAi.DEFAULT_BASE, false, false) { v ->
+                p.edit().putString("ai_base", v).apply()
+            }
+        }
+        pxBtn(ai, "Test Kuu's AI") {
+            toast("Asking Kuu...")
+            KuuAi.test(this) { ok, msg -> runOnUiThread { toast(if (ok) "Kuu says: $msg" else "Failed: $msg") } }
+        }
+        pxBtn(ai, "Kuu's personality (edit)") {
+            askText("Kuu's personality", KuuAi.persona(this), true, false) { v -> p.edit().putString("kuu_persona", v).apply(); toast("Saved \u2661") }
+        }
+        pxBtn(ai, "Reset personality to default") { p.edit().remove("kuu_persona").apply(); toast("Kuu is back to her usual self \u2661") }
+        pxBtn(ai, "Kuu's memories about me (view / clear)") {
+            val n = KuuMemory.notes(this)
+            AlertDialog.Builder(this).setTitle("What Kuu remembers \u2661")
+                .setMessage(if (n.isEmpty()) "Nothing yet. Tell her something about you!" else n.joinToString("\n") { "\u2022 $it" })
+                .setPositiveButton("Close", null)
+                .setNegativeButton("Clear all") { _, _ -> KuuMemory.clearNotes(this); toast("Kuu forgot her notes") }.show()
+        }
+        pxBtn(ai, "Forget our chat") { KuuMemory.clearChat(this); toast("Chat forgotten") }
+        sw(ai, "Let Kuu see the title of the page I'm on", "kuu_see_page", false)
+
         // ---- Help ----
         val help = card(col, "Help.exe")
         pxBtn(help, "Share last crash report") { if (!KwebApp.share(this)) toast("No crash report saved \u2661") }
@@ -243,6 +338,10 @@ class SettingsActivity : AppCompatActivity() {
             text = "K-web v$ver\nmade with \u2661 by Kihra\nVex \u00B7 Glitch \u00B7 Pixel \u00B7 Tempo"
             textSize = 15f; setTextColor(INK); setPadding(0, dp(6), 0, 0)
         })
+        pxBtn(about, "What's new in this version") {
+            AlertDialog.Builder(this).setTitle("What's new \u2661").setMessage(Cfg.whatsNew(this).ifEmpty { "Nothing yet \u2661" })
+                .setPositiveButton("Yay", null).show()
+        }
     }
 
     // ---------- cute building blocks ----------
@@ -297,8 +396,8 @@ class SettingsActivity : AppCompatActivity() {
         })
     }
 
-    private fun pxBtn(parent: LinearLayout, label: String, fill: Int = PINK, ink: Int = INK, onClick: () -> Unit) {
-        parent.addView(Button(this).apply {
+    private fun pxBtn(parent: LinearLayout, label: String, fill: Int = PINK, ink: Int = INK, onClick: () -> Unit): Button {
+        val btn = Button(this).apply {
             text = label; isAllCaps = false; textSize = 15f; setTextColor(ink)
             background = StateListDrawable().apply {
                 addState(intArrayOf(android.R.attr.state_pressed), box(CYAN, ink))
@@ -307,7 +406,9 @@ class SettingsActivity : AppCompatActivity() {
             stateListAnimator = null
             setOnClickListener { onClick() }
             layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) }
-        })
+        }
+        parent.addView(btn)
+        return btn
     }
 
     // ---------- data ----------

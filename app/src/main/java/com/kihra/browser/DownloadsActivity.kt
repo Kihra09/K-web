@@ -187,14 +187,7 @@ class DownloadsActivity : AppCompatActivity() {
             .setNegativeButton("Keep", null).show()
     }
 
-    private fun openFile(d: Dl) {
-        try {
-            startActivity(
-                Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(d.finalUri), d.mime.ifEmpty { "*/*" })
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            )
-        } catch (e: Exception) { Toast.makeText(this, "No app can open this file", Toast.LENGTH_SHORT).show() }
-    }
+    private fun openFile(d: Dl) { FileOpener.open(this, d) }
 
     private fun shareFile(d: Dl) {
         try {

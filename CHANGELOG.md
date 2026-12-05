@@ -1,5 +1,16 @@
 # K-web changelog (Tempo)
 
+## update15 - v1.14.0
+- Glitch: FIXED downloads turning into .bin. Real file name from the server/URL, MIME type now matches the extension (this is what made Android add .bin), and finished files are checked inside (an APK is recognised as an APK even with no name)
+- Vex: Kuu now really talks (KuuAI.exe): own API key (stored encrypted), saved personality you can edit, saved chat, memories she keeps about you, works offline in simple mode
+- Vex: Kuu.exe never changes size when she talks (fixed-size speech box; minimised Kuu uses a floating bubble)
+- Vex: smaller window buttons with a big invisible tap area; START now goes home (start page or your homepage), long-press START for the menu
+- Vex: open downloads inside K-web: APK installer, Zip.exe file manager (browse, open, extract), Player.exe for music and video; long-press a video or audio to save it
+
+## update14 - v1.13.0
+- Tempo: every successful build now publishes a GitHub Release (tag v<version>) with K-web-<version>.apk attached and the changelog as notes
+- Vex: "What's new" dialog after an update (and a button in Settings > About.exe)
+
 ## update13 - v1.12.0
 - Vex: K-web.exe window chrome. Desktop wallpaper edges, framed window with big top buttons: minimize (sends app to background), fullscreen (removes frame, wallpaper, taskbar; restore button top-right), exit
 - Vex: bottom taskbar like a desktop: START button (opens the menu), every open tab as a taskbar button (tap switch, long-press close), clock

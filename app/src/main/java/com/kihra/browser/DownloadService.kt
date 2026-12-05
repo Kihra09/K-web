@@ -335,16 +335,25 @@ class DownloadService : Service() {
         }
 
         private fun finish(part: File, d: Dl) {
-            val uri = publish(part, d)
+            var name = d.name
+            val ext = name.substringAfterLast('.', "")
+            if (ext.isEmpty() || ext.equals("bin", true)) {
+                val real = FileNames.sniff(part)
+                if (real != null) {
+                    name = (if (ext.isEmpty()) name else name.substringBeforeLast('.')) + "." + real
+                    db.setName(id, name)
+                }
+            }
+            val uri = publish(part, name, d.mime)
             db.finishDownload(id, uri.toString(), part.length())
             part.delete()
             notifyState(id)
         }
 
-        private fun publish(part: File, d: Dl): Uri {
-            val mime = d.mime.ifEmpty { "application/octet-stream" }
+        private fun publish(part: File, name: String, mimeHint: String): Uri {
+            val mime = FileNames.mimeFor(name, mimeHint)
             val cv = ContentValues().apply {
-                put(MediaStore.Downloads.DISPLAY_NAME, d.name)
+                put(MediaStore.Downloads.DISPLAY_NAME, name)
                 put(MediaStore.Downloads.MIME_TYPE, mime)
                 put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
                 put(MediaStore.Downloads.IS_PENDING, 1)

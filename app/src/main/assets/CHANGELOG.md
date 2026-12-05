@@ -1,0 +1,80 @@
+# K-web changelog (Tempo)
+
+## update15 - v1.14.0
+- Glitch: FIXED downloads turning into .bin. Real file name from the server/URL, MIME type now matches the extension (this is what made Android add .bin), and finished files are checked inside (an APK is recognised as an APK even with no name)
+- Vex: Kuu now really talks (KuuAI.exe): own API key (stored encrypted), saved personality you can edit, saved chat, memories she keeps about you, works offline in simple mode
+- Vex: Kuu.exe never changes size when she talks (fixed-size speech box; minimised Kuu uses a floating bubble)
+- Vex: smaller window buttons with a big invisible tap area; START now goes home (start page or your homepage), long-press START for the menu
+- Vex: open downloads inside K-web: APK installer, Zip.exe file manager (browse, open, extract), Player.exe for music and video; long-press a video or audio to save it
+
+## update14 - v1.13.0
+- Tempo: every successful build now publishes a GitHub Release (tag v<version>) with K-web-<version>.apk attached and the changelog as notes
+- Vex: "What's new" dialog after an update (and a button in Settings > About.exe)
+
+## update13 - v1.12.0
+- Vex: K-web.exe window chrome. Desktop wallpaper edges, framed window with big top buttons: minimize (sends app to background), fullscreen (removes frame, wallpaper, taskbar; restore button top-right), exit
+- Vex: bottom taskbar like a desktop: START button (opens the menu), every open tab as a taskbar button (tap switch, long-press close), clock
+- Vex: themed HTTPS-only warning with "Continue anyway"; themed error page for unreachable / untrusted sites
+- Vex: address bar: no select-all on tap, cursor at end, clear button, lock/heart indicator, bookmark + history suggestions
+- Vex: tabs grid with thumbnails and pinned tabs; per-site permission memory + Sites.exe; pop-up blocker; save page as PDF; text size; autofill via phone service; Chrome/Firefox bookmark import; home-screen search widget; picture-in-picture for fullscreen video
+- Glitch: crash reports saved on the phone with a share button
+- New APIs to watch in the log: onLoadRequest, onLoadError, WebRequestError, capturePixels, saveAsPdf, setAutofillEnabled, setFontSizeFactor
+
+## update12 - v1.11.0
+- Vex: Kuu.exe is now a permanent, draggable window (position remembered), tap to pet (levels: stranger > friend > bestie > soulmate), pencil button to chat with scripted replies written by Kihra, minimize button, angry when 8+ tabs, nervous at 6, calm again at 5; she can only be removed in Settings or by "No thanks" at first launch
+- Vex: real download manager. Data goes to a private .part file and only appears in Downloads when complete; after signal loss it auto-resumes with HTTP Range requests; pause/resume/cancel/retry, progress, speed, ETA, notifications, Wi-Fi-only option, restart recovery; new Downloads.exe screen
+- Tempo: launcher shortcuts (New tab, Private tab, Downloads); "Download link" in the link menu
+- Glitch: new APIs this round: ServiceCompat.startForeground, NotificationChannel, MediaStore.Downloads from a service
+
+## update11 - v1.10.0
+- Vex: night tint (warm/dark) from the menu; scanlines; 8-bit tap sounds (original, off by default); swipe the address bar to switch tabs; pull down at the top of a page to refresh; speed-dial tiles can be long-pressed to remove; private tabs get a moon badge
+- Vex + Pixel: Kuu, an original pixel mascot in 5 moods, reacts to blocked trackers, many tabs, theme switches and late-night browsing
+- Tempo: default-browser prompt (Android role dialog), Privacy & permissions section, clear site data, Legal.exe with open-source and font credits
+- Glitch: new APIs used (watch the log): ScrollDelegate, ContentBlocking.Delegate, StorageController.ClearFlags.ALL, RoleManager
+
+## update10 - v1.9.0
+- Vex + Pixel: NEEDY STREAMER OVERLOAD look by default: pastel window-style toolbar, pixel font (basiic, public domain, from POLLYGRID), vaporwave start page with a "K-web.exe" window card, hearts, pixel buttons, themed dialogs and menus
+- Vex: cute settings screen (window cards, pixel buttons, pink switches) + five one-tap theme presets (Needy Pink, Midnight Stream, Mint Soda, Yami Kawaii, Strawberry Milk)
+- Pixel: qa.py now also checks drawables, fonts, colors, styles and mipmaps
+
+## update9 - v1.8.0
+- Glitch: ROOT CAUSE from log: repo also contains files of another project (com/remaster/wrestling, libGDX) under app/src/main/kotlin; every error was in those files, none in K-web code
+- Glitch: CI now removes foreign sources before building; tools/doctor.py diagnoses known failures and is printed in every log; log also lists repo contents
+- Pixel: qa.py flags foreign source files
+- Vex: "Reopen closed tab" in the menu
+
+## update8 - v1.7.0
+- Glitch: build reached the Kotlin compiler. Log showed Kotlin 2.1.0 can't read stdlib 2.4.21 (pulled in by GeckoView/androidx) -> Kotlin plugin now 2.4.21, kotlinOptions replaced by compilerOptions
+- Vex: long-press the tab counter for a new private tab; import bookmarks from a text file; share text/links to K-web from other apps
+
+## update7 - v1.6.0
+- Glitch: ROOT CAUSE of failed build found in the log: GeckoView 161 + androidx.core 1.19 declare compileSdk 37 / AGP 9.1 in AAR metadata; that check is now skipped
+- Glitch: SDK licenses fixed, step list in log fixed (actions: read)
+- Vex: "show only site name" address bar option, export bookmarks to Downloads, default-browser shortcut
+
+## update6 - v1.5.0
+- Vex: custom homepage for new tabs (Settings > Homepage)
+- Glitch: downloadable K-web-build-log artifact on every run (success or fail)
+
+## update5 - v1.4.0
+- Vex: "Clear history when app closes" setting
+- Glitch: log now extracts "What went wrong", Kotlin errors, last tasks, versions; full gradle log saved as gradle-full.txt on build-log branch
+- Glitch: build toolchain bumped (AGP 8.9.1, Gradle 8.11.1, Kotlin 2.1.0, compileSdk 36) - suspected cause of failed build, newest GeckoView needs newer Android deps
+
+## update4 - v1.3.0
+- Vex: "Keep screen on" setting
+- Glitch: workflow no longer depends on setup-android/setup-gradle actions; log now lists every step result
+
+## update3 - v1.2.0
+- Vex: menu gets "Copy link" and "Paste & go"
+- Pixel: qa.py still clean
+
+## update2 - v1.1.0
+- Vex: start-page speed dial (your first 5 bookmarks as tiles)
+- Glitch: build log (build-log.txt on branch `build-log`, run summary, K-web-logs artifact)
+- Pixel: tools/qa.py static checks run before every build
+- Tempo: this changelog
+
+## update1 - v1.0.0
+- GeckoView + Kotlin, arm64 only; tabs, private tabs, uBlock Origin, downloads, bookmarks, history,
+  desktop toggle, find in page, site permissions, HTTP auth, custom theme with image/GIF background

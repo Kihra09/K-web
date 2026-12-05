@@ -17,13 +17,14 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import java.util.Calendar
 import kotlin.random.Random
 
-class KuuStats(val tabs: Int, val blocked: Int)
+class KuuStats(val tabs: Int, val blocked: Int, val page: String = "")
 
 /** Kuu.exe: a permanent, draggable mascot window. Tap her to pet, press the pencil to chat. */
 class Kuu(
@@ -48,6 +49,7 @@ class Kuu(
     private val minBtn: TextView = host.findViewById(R.id.kuuMinBtn)
     private val body: LinearLayout = host.findViewById(R.id.kuuBody)
     private val say: TextView = host.findViewById(R.id.kuuSay)
+    private val sayBox: ScrollView = host.findViewById(R.id.kuuSayBox)
     private val img: ImageView = host.findViewById(R.id.kuuImg)
     private val lvl: TextView = host.findViewById(R.id.kuuLvl)
     private val chat: LinearLayout = host.findViewById(R.id.kuuChat)
@@ -109,7 +111,8 @@ class Kuu(
         title.setBackgroundColor(bar)
         titleText.setTextColor(inkColor); chatBtn.setTextColor(inkColor); minBtn.setTextColor(inkColor)
         say.setTextColor(0xFF4B2BC4.toInt())
-        say.background = box(0xF2FFFFFF.toInt(), 0xFF4B2BC4.toInt(), 2)
+        say.background = null
+        sayBox.background = box(0xF2FFFFFF.toInt(), 0xFF4B2BC4.toInt(), 2)
         lvl.setTextColor(inkColor)
         input.setTextColor(0xFF4B2BC4.toInt())
         input.setHintTextColor(0xFF9A86D8.toInt())
@@ -142,10 +145,12 @@ class Kuu(
         titleText.text = if (mini) "\u2661" else "\u2661 Kuu.exe"
         chatBtn.visibility = if (mini) View.GONE else View.VISIBLE
         minBtn.text = if (mini) "\u25A2" else "_"
-        say.visibility = if (mini) View.GONE else View.VISIBLE
+        sayBox.visibility = if (mini) View.GONE else View.VISIBLE
         lvl.visibility = if (mini) View.GONE else View.VISIBLE
         val size = px(if (mini) 56 else 84)
         img.layoutParams = img.layoutParams.apply { width = size; height = size }
+        // the window keeps the SAME size no matter what she says (only minimise/restore change it)
+        win.layoutParams = win.layoutParams.apply { width = px(if (mini) 96 else 220) }
         win.post { place() }
     }
 
@@ -175,13 +180,35 @@ class Kuu(
 
     // ---------- speaking ----------
 
-    fun say(m: Mood, text: String) {
+    fun say(m: Mood, text: String, quiet: Boolean = false) {
         if (!p.getBoolean("mascot", true)) return
         say.text = text
+        sayBox.scrollTo(0, 0)
         setMood(m)
-        sfx.chime()
+        if (!quiet) sfx.chime()
+        if (mini) pop(text)
         handler.removeCallbacks(revert)
         handler.postDelayed(revert, 5200)
+    }
+
+    /** Speech for the minimised window: a floating bubble, so the window itself never changes size. */
+    private var popView: TextView? = null
+    private fun pop(text: String) {
+        popView?.let { host.removeView(it) }
+        val v = TextView(act).apply {
+            this.text = text; textSize = 13f; maxWidth = px(230)
+            setTextColor(0xFF4B2BC4.toInt()); setPadding(px(8), px(6), px(8), px(6))
+            background = box(0xF2FFFFFF.toInt(), 0xFF4B2BC4.toInt(), 2)
+        }
+        host.addView(v, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        v.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        val x = (win.translationX + win.width - v.measuredWidth).coerceIn(0f, (host.width - v.measuredWidth).coerceAtLeast(0).toFloat())
+        val y = if (win.translationY > v.measuredHeight + px(6)) win.translationY - v.measuredHeight - px(6)
+        else win.translationY + win.height + px(6)
+        v.translationX = x
+        v.translationY = y
+        popView = v
+        v.animate().alpha(0f).setStartDelay(3800).setDuration(500).withEndAction { host.removeView(v); if (popView === v) popView = null }.start()
     }
 
     fun setVisible(v: Boolean) {
@@ -276,15 +303,37 @@ class Kuu(
         win.post { place() }
     }
 
+    private var thinking = false
+
     private fun submit() {
         val text = input.text.toString().trim()
-        if (text.isEmpty()) return
+        if (text.isEmpty() || thinking) return
         input.setText("")
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        val r = KuuBrain.reply(text, stats(), KuuBrain.level(p.getInt("kuu_pets", 0)), hour)
-        say(r.mood, r.text)
-        if (r.mood == Mood.BLUSH) heart()
-        r.action?.let { doAction(it) }
+        val level = KuuBrain.level(p.getInt("kuu_pets", 0))
+        if (KuuAi.enabled(act)) {
+            thinking = true
+            say(Mood.HAPPY, "...", true)
+            KuuAi.ask(act, text, stats(), level) { r ->
+                act.runOnUiThread {
+                    thinking = false
+                    if (r != null) {
+                        say(r.mood, r.text)
+                        if (r.mood == Mood.BLUSH) heart()
+                        r.action?.let { doAction(it) }
+                    } else {
+                        val f = KuuBrain.reply(text, stats(), level, hour)
+                        say(f.mood, f.text + " (my AI brain isn't reachable, so this is my simple mode)")
+                        f.action?.let { doAction(it) }
+                    }
+                }
+            }
+        } else {
+            val r = KuuBrain.reply(text, stats(), level, hour)
+            say(r.mood, r.text)
+            if (r.mood == Mood.BLUSH) heart()
+            r.action?.let { doAction(it) }
+        }
     }
 
     // ---------- dragging ----------

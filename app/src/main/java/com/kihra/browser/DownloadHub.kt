@@ -32,7 +32,7 @@ object DownloadHub {
         return try {
             val cv = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, name)
-                put(MediaStore.Downloads.MIME_TYPE, mime)
+                put(MediaStore.Downloads.MIME_TYPE, FileNames.mimeFor(name, mime))
                 put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
                 put(MediaStore.Downloads.IS_PENDING, 1)
             }
