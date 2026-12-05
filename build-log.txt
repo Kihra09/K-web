@@ -1,0 +1,113 @@
+=== K-web build log ===
+run #15  commit 11f5fbd  2026-12-05 16:18:35 UTC
+result: success
+--- STEPS ---
+1. Set up job: success
+2. Run actions/checkout@v4: success
+3. Run actions/setup-java@v4: success
+4. Pixel QA (static checks): success
+5. Install Gradle 8.11.1: success
+6. Accept Android SDK licenses: success
+7. Resolve GeckoView version: success
+8. Bundle uBlock Origin (ad blocker): success
+9. Bundle changelog (What's new screen): success
+10. Ensure signing key: success
+11. Pixel - quarantine foreign sources: success
+12. Build: running
+13. Glitch - write build log: running
+14. Glitch - publish log to build-log branch: running
+15. Upload build log (download this if it fails): running
+16. Publish GitHub Release: running
+17. Run actions/upload-artifact@v4: running
+33. Post Run actions/setup-java@v4: running
+34. Post Run actions/checkout@v4: running
+--- TOOLS ---
+gradle 8.11.1 installed
+ANDROID_HOME=/usr/local/lib/android/sdk
+Accept? (y/N): All SDK package licenses accepted
+
+--- VERSIONS ---
+java: openjdk version "17.0.21.1" 2026-11-17
+gradle: Gradle 8.11.1
+agp: com.android.application") version "8.9.1"
+compileSdk: compileSdk = 36
+--- GeckoView ---
+GeckoView: 161.0.20261130185826
+--- uBlock ---
+uBlock bundled: 31 entries
+--- Pixel QA ---
+Pixel QA: 190 checks, 0 problems
+  all clear
+--- CLEANED (foreign files removed before build) ---
+removed 0 foreign source files
+--- REPO (tracked files by folder) ---
+     57 app/src/main
+      1 tools/qa.py/
+      1 tools/doctor.py/
+      1 settings.gradle.kts//
+      1 gradle.properties//
+      1 build.gradle.kts//
+      1 app/kihra.jks/
+      1 app/build.gradle.kts/
+      1 README.md//
+      1 CHANGELOG.md//
+      1 .gitignore//
+      1 .github/workflows/build.yml
+build.yml
+--- DIAGNOSIS (doctor) ---
+kotlin errors: 0 total, 0 in K-web files
+BUILD SUCCESSFUL
+--- WHAT WENT WRONG ---
+--- KOTLIN ERRORS ---
+errors by file:
+--- FIRST CAUSES ---
+--- LAST TASKS ---
+> Task :app:processReleaseJavaRes
+> Task :app:mergeReleaseJavaResource
+> Task :app:lintVitalAnalyzeRelease
+> Task :app:lintVitalReportRelease
+> Task :app:lintVitalRelease
+> Task :app:packageRelease
+> Task :app:createReleaseApkListingFileRedirect
+> Task :app:assembleRelease
+--- LAST 40 LINES ---
+> Task :app:mergeReleaseAssets
+> Task :app:extractReleaseVersionControlInfo
+> Task :app:extractProguardFiles
+> Task :app:collectReleaseDependencies
+> Task :app:sdkReleaseDependencyData
+> Task :app:validateSigningRelease
+> Task :app:writeReleaseAppMetadata
+> Task :app:writeReleaseSigningConfigVersions
+> Task :app:compressReleaseAssets
+> Task :app:optimizeReleaseResources
+
+> Task :app:compileReleaseKotlin
+w: file:///home/runner/work/K-web/K-web/app/src/main/java/com/kihra/browser/DownloadService.kt:50:24 This class is not recommended for use in Kotlin. Use 'kotlin.Any' instead.
+w: file:///home/runner/work/K-web/K-web/app/src/main/java/com/kihra/browser/GeckoHolder.kt:42:21 Expression is unused.
+w: file:///home/runner/work/K-web/K-web/app/src/main/java/com/kihra/browser/GeckoHolder.kt:44:68 Expression is unused.
+w: file:///home/runner/work/K-web/K-web/app/src/main/java/com/kihra/browser/MainActivity.kt:1336:17 Expression is unused.
+w: file:///home/runner/work/K-web/K-web/app/src/main/java/com/kihra/browser/MainActivity.kt:1337:49 Expression is unused.
+w: file:///home/runner/work/K-web/K-web/app/src/main/java/com/kihra/browser/MainActivity.kt:1367:13 Expression is unused.
+w: file:///home/runner/work/K-web/K-web/app/src/main/java/com/kihra/browser/MainActivity.kt:1368:70 Expression is unused.
+w: file:///home/runner/work/K-web/K-web/app/src/main/java/com/kihra/browser/MainActivity.kt:1462:16 'var statusBarColor: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/K-web/K-web/app/src/main/java/com/kihra/browser/MainActivity.kt:1463:16 'var navigationBarColor: Int' is deprecated. Deprecated in Java.
+
+> Task :app:compileReleaseJavaWithJavac NO-SOURCE
+> Task :app:dexBuilderRelease
+> Task :app:mergeReleaseGlobalSynthetics
+> Task :app:mergeDexRelease
+> Task :app:generateReleaseLintVitalReportModel
+> Task :app:compileReleaseArtProfile
+> Task :app:processReleaseJavaRes
+> Task :app:mergeReleaseJavaResource
+> Task :app:lintVitalAnalyzeRelease
+> Task :app:lintVitalReportRelease
+> Task :app:lintVitalRelease
+> Task :app:packageRelease
+> Task :app:createReleaseApkListingFileRedirect
+> Task :app:assembleRelease
+[Incubating] Problems report is available at: file:///home/runner/work/K-web/K-web/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 2m 14s
+47 actionable tasks: 47 executed
