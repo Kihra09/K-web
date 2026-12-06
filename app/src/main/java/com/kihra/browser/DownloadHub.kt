@@ -17,6 +17,9 @@ object DownloadHub {
     val streams = ConcurrentHashMap<Long, InputStream>()
     val speed = ConcurrentHashMap<Long, Long>()
 
+    /** MainActivity listens here to show themed "finished / failed" pop-ups. Events: "done", "fail". */
+    @Volatile var listener: ((String, String) -> Unit)? = null
+
     fun enqueue(
         ctx: Context, url: String, name: String, mime: String,
         total: Long, referer: String, stream: InputStream?

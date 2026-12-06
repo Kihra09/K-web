@@ -66,13 +66,6 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
-    private fun askKey() {
-        askText("API key", "", false, true) { v ->
-            SecureStore.put(this, "ai_key_" + KuuAi.prov(p).id, v)
-            toast(if (v.isBlank()) "Key removed" else "Key saved (encrypted) \u2661")
-        }
-    }
-
     private fun askText(title: String, initial: String, multiline: Boolean, secret: Boolean, onSave: (String) -> Unit) {
         val input = EditText(this).apply {
             setText(initial)
@@ -89,7 +82,7 @@ class SettingsActivity : AppCompatActivity() {
             .setNegativeButton("Cancel", null).show()
     }
 
-    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
+    private fun toast(s: String) = Pop.show(this, s)
 
     private fun box(fill: Int, stroke: Int, w: Int = 3): GradientDrawable =
         GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; setColor(fill); setStroke(dp(w), stroke) }
@@ -266,7 +259,7 @@ class SettingsActivity : AppCompatActivity() {
                             .setPositiveButton("I understand") { _, _ ->
                                 p.edit().putBoolean("kuu_ai_ok", true).putBoolean("kuu_ai", true).apply()
                                 aiBusy = true; btn.isChecked = true; aiBusy = false
-                                if (KuuAi.getKey(this@SettingsActivity) == null) askKey()
+                                if (KuuAi.getKey(this@SettingsActivity) == null) startActivity(Intent(this@SettingsActivity, AiActivity::class.java))
                             }
                             .setNegativeButton("Not now", null).show()
                     } else {
@@ -275,40 +268,7 @@ class SettingsActivity : AppCompatActivity() {
                 }
             }
         })
-        var provBtn: Button? = null
-        var modelBtn: Button? = null
-        var baseBtn: Button? = null
-        fun provLabel() = "AI: " + KuuAi.prov(p).label + " (tap to change)"
-        fun modelLabel() = "Model: " + KuuAi.model(p).ifEmpty { "(not set)" } + " (tap to change)"
-        fun baseLabel() = "Address: " + KuuAi.base(p).ifEmpty { "(not set)" }
-        fun refreshAi() { provBtn?.text = provLabel(); modelBtn?.text = modelLabel(); baseBtn?.text = baseLabel() }
-        provBtn = pxBtn(ai, provLabel()) {
-            val names = KuuAi.PROVIDERS.map { it.label }.toTypedArray()
-            val curIdx = KuuAi.PROVIDERS.indexOfFirst { it.id == KuuAi.prov(p).id }.coerceAtLeast(0)
-            AlertDialog.Builder(this).setTitle("Which AI should Kuu use?")
-                .setSingleChoiceItems(names, curIdx) { dlg, which ->
-                    p.edit().putString("ai_provider", KuuAi.PROVIDERS[which].id).apply()
-                    refreshAi(); dlg.dismiss()
-                    if (KuuAi.getKey(this) == null) toast("Now set an API key for it \u2661")
-                }
-                .setNegativeButton("Cancel", null).show()
-        }
-        modelBtn = pxBtn(ai, modelLabel()) {
-            askText("Model name", KuuAi.model(p), false, false) { v ->
-                p.edit().putString("ai_model_" + KuuAi.prov(p).id, v).apply(); refreshAi()
-            }
-        }
-        baseBtn = pxBtn(ai, baseLabel()) {
-            askText("API address (OpenAI-style: ends with /v1)", KuuAi.base(p), false, false) { v ->
-                p.edit().putString("ai_base_" + KuuAi.prov(p).id, v).apply(); refreshAi()
-            }
-        }
-        pxBtn(ai, "Get a key for this AI (opens in K-web)") {
-            val u = KuuAi.prov(p).keyUrl
-            if (u.isEmpty()) toast("This one doesn't need a key page \u2661")
-            else startActivity(Intent(this, MainActivity::class.java).setAction(Intent.ACTION_VIEW).setData(Uri.parse(u)))
-        }
-        pxBtn(ai, "API key (tap to set or remove)") { askKey() }
+        pxBtn(ai, "AI list & API keys (AI.exe)", CYAN) { startActivity(Intent(this, AiActivity::class.java)) }
         pxBtn(ai, "Test Kuu's AI") {
             toast("Asking Kuu...")
             KuuAi.test(this) { ok, msg -> runOnUiThread { toast(if (ok) "Kuu says: $msg" else "Failed: $msg") } }

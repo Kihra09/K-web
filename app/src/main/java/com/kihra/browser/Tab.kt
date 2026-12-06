@@ -12,6 +12,14 @@ class Tab(val session: GeckoSession, val private: Boolean) {
     var desktop = false
     var scrollY = 0
     var lastScrollMs = 0L
+    var media: GeckoSession.MediaSession? = null
+    var mediaPlaying = false
+    var mediaTitle = ""
+    val remote = object : MediaHub.Remote {
+        override fun play() { media?.play() }
+        override fun pause() { media?.pause() }
+        override fun stop() { media?.stop() }
+    }
     var pinned = false
     var thumb: android.graphics.Bitmap? = null
     fun label(): String = title.ifEmpty { url.ifEmpty { "New tab" } }

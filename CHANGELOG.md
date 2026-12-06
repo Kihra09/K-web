@@ -1,5 +1,15 @@
 # K-web changelog (Tempo)
 
+## update18 - v1.17.0
+- Vex: Player.exe is now like a tab: a taskbar chip and a card in Tabs.exe. It keeps playing when you minimize or switch tabs until you stop it (square button, the chip's X, or Stop in the phone notification, which also has play/pause and lock-screen controls)
+- Vex: web pages with audio/video keep playing in the background too, same notification, a note symbol on that tab
+- Vex: mini player: Player.exe video goes picture-in-picture from its button, or automatically when you leave the app while a video plays; Back on the last tab sends K-web to the background while media plays
+- Vex + Pixel: proper landscape mode: one slim bar (buttons and address bar merged), no frame, taskbar or status bar, compact start page and warnings, no full-screen keyboard. "Exit K-web" added to the menu
+- Vex + Pixel: pop-ups follow your theme: a small K-web.exe window replaces Android toasts, including download started / finished / failed
+- Vex: new AI.exe screen (Settings > KuuAI.exe): the list of AIs, tap one to paste its key, choose model and address, Test, or remove the key. Pasted keys are cleaned (spaces, quotes, "Bearer"), the saved key's last 4 characters are shown, and errors say why (wrong key, wrong model, no quota)
+- Glitch: new APIs to watch in the log: GeckoSession.MediaSession.Delegate, Notification.MediaStyle, MediaSession, PictureInPictureParams. doctor.py has a rule for the media names
+- Tempo: version 1.17.0
+
 ## update17 - v1.16.0
 - Vex: every taskbar tab has a small ✕ at its right end; after closing, an "undo" chip shows in the taskbar for 6 s and restores the tab at its old position (pinned tabs still ask first)
 - Vex + Pixel: pull-to-refresh redesigned: drag must start in the top 80dp edge, needs a 150dp pull, is ignored for 0.7 s after any page scroll, and only works when the page is at the very top. New setting General.exe > Pull to refresh (off / top edge / anywhere)

@@ -323,7 +323,7 @@ class Kuu(
                         r.action?.let { doAction(it) }
                     } else {
                         val f = KuuBrain.reply(text, stats(), level, hour)
-                        say(f.mood, f.text + " (my AI brain isn't reachable, so this is my simple mode)")
+                        say(f.mood, f.text + " (AI problem: " + KuuAi.lastError.take(70) + ". check Settings > AI.exe)")
                         f.action?.let { doAction(it) }
                     }
                 }

@@ -195,7 +195,7 @@ class DownloadsActivity : AppCompatActivity() {
                 .putExtra(Intent.EXTRA_STREAM, Uri.parse(d.finalUri))
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             startActivity(Intent.createChooser(i, null))
-        } catch (e: Exception) { Toast.makeText(this, "Could not share this file", Toast.LENGTH_SHORT).show() }
+        } catch (e: Exception) { Pop.show(this, "Could not share this file") }
     }
 
     private fun reload() {

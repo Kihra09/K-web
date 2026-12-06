@@ -25,7 +25,10 @@ class TabsPanel(
     private val capture: (Tab, () -> Unit) -> Unit,
     private val onPick: (Tab) -> Unit,
     private val onClose: (Tab) -> Unit,
-    private val onNew: (Boolean) -> Unit
+    private val onNew: (Boolean) -> Unit,
+    private val extra: () -> String?,
+    private val onExtra: () -> Unit,
+    private val onExtraClose: () -> Unit
 ) {
     private val panel: FrameLayout = host.findViewById(R.id.tabsPanel)
     private val card: LinearLayout = host.findViewById(R.id.tabsCard)
@@ -43,6 +46,42 @@ class TabsPanel(
 
     fun isOpen() = panel.visibility == View.VISIBLE
 
+    private fun off(): Int = if (extra() != null) 1 else 0
+
+    /** Player.exe shows up here like a tab. */
+    private fun extraCard(): View {
+        val c = colors()
+        val ink = c[0]
+        val bar = c[1]
+        val bg = c[2]
+        val box = LinearLayout(act).apply {
+            orientation = LinearLayout.VERTICAL
+            background = pixel(bg, 0xFFFF5FBF.toInt(), 3)
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            setOnClickListener { onExtra(); close() }
+        }
+        val thumb = FrameLayout(act).apply {
+            setBackgroundColor(bar)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(104))
+        }
+        thumb.addView(TextView(act).apply {
+            text = "\u266A"; textSize = 40f; setTextColor(ink); gravity = Gravity.CENTER
+        }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        val name = TextView(act).apply {
+            text = extra() ?: ""
+            textSize = 13f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            setTextColor(ink); setPadding(0, dp(6), 0, dp(6))
+        }
+        val stop = TextView(act).apply {
+            text = "\u25A0 stop"; textSize = 13f; setTextColor(ink); gravity = Gravity.CENTER
+            background = pixel(0xFFFFD1F0.toInt(), ink, 2)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40))
+            setOnClickListener { onExtraClose(); refresh() }
+        }
+        box.addView(thumb); box.addView(name); box.addView(stop)
+        return box
+    }
+
     private fun ordered(): List<Tab> {
         val l = tabs()
         return l.filter { it.pinned } + l.filter { !it.pinned }
@@ -50,10 +89,11 @@ class TabsPanel(
 
     fun start() {
         adapter = object : BaseAdapter() {
-            override fun getCount() = ordered().size
-            override fun getItem(i: Int) = ordered()[i]
+            override fun getCount() = ordered().size + off()
+            override fun getItem(i: Int): Any? = if (i < off()) null else ordered()[i - off()]
             override fun getItemId(i: Int) = i.toLong()
-            override fun getView(i: Int, cv: View?, parent: ViewGroup): View = cardFor(ordered()[i])
+            override fun getView(i: Int, cv: View?, parent: ViewGroup): View =
+                if (i < off()) extraCard() else cardFor(ordered()[i - off()])
         }
         grid.adapter = adapter
         newBtn.setOnClickListener { onNew(false); close() }

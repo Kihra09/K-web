@@ -30,6 +30,8 @@ RULES = [
      "RESOURCES: a layout/style/drawable is broken. Read the AAPT line."),
     (r"R8:|D8:|Execution failed for task ':app:(minify|dex|mergeDex)",
      "DEXING/R8: a library uses bytecode D8 can't handle. Try newer AGP or disable minify."),
+    (r"e: .*(MediaSession|mediaSession|setMediaSessionDelegate)",
+     "MEDIA API: a GeckoSession.MediaSession name/signature differs. Fix the delegate in MainActivity.attachMedia from the log lines, or remove it (Player.exe does not need it)."),
     (r"keystore|Keystore was tampered|Failed to read key",
      "SIGNING: keystore problem. Check app/kihra.jks and passwords in app/build.gradle.kts."),
 ]

@@ -4,7 +4,7 @@
     android:layout_width="match_parent" android:layout_height="wrap_content"
     android:orientation="vertical">
 
-    <LinearLayout
+    <LinearLayout android:id="@+id/barRow1"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:gravity="center_vertical" android:orientation="horizontal"
         android:paddingStart="8dp" android:paddingEnd="4dp" android:paddingTop="6dp">
@@ -18,7 +18,7 @@
             <EditText android:id="@+id/urlField"
                 android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
                 android:background="@null" android:hint="Search or enter address"
-                android:imeOptions="actionGo" android:inputType="textUri"
+                android:imeOptions="actionGo|flagNoExtractUi" android:inputType="textUri"
                 android:singleLine="true" android:textSize="17sp"
                 android:paddingStart="2dp" android:paddingEnd="2dp" />
             <TextView android:id="@+id/urlClear"
@@ -36,7 +36,7 @@
             android:textSize="20sp" />
     </LinearLayout>
 
-    <LinearLayout
+    <LinearLayout android:id="@+id/barRow2"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="horizontal" android:weightSum="5">
         <Button android:id="@+id/backBtn" style="?android:attr/borderlessButtonStyle"

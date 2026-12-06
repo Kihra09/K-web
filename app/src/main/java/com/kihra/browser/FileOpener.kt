@@ -30,7 +30,7 @@ object FileOpener {
         try {
             act.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
         } catch (e: Exception) {
-            Toast.makeText(act, "No app can open this file", Toast.LENGTH_SHORT).show()
+            Pop.show(act, "No app can open this file")
         }
     }
 
@@ -53,7 +53,7 @@ object FileOpener {
                             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     )
                 } catch (e: Exception) {
-                    Toast.makeText(act, "Could not start the installer", Toast.LENGTH_SHORT).show()
+                    Pop.show(act, "Could not start the installer")
                 }
             }
             .setNegativeButton("Cancel", null).show()

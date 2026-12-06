@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.CAMERA" />
@@ -52,7 +54,11 @@
 
         <activity android:name=".ZipActivity" android:theme="@style/AppTheme.Bar" />
         <activity android:name=".PlayerActivity" android:theme="@style/AppTheme.Bar"
-            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
+            android:launchMode="singleTop" android:supportsPictureInPicture="true"
+            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode|density" />
+        <service android:name=".MediaService" android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <activity android:name=".AiActivity" android:theme="@style/AppTheme.Bar" />
         <activity android:name=".SitesActivity" android:theme="@style/AppTheme.Bar" />
         <receiver android:name=".SearchWidget" android:exported="true">
             <intent-filter>

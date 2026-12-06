@@ -194,6 +194,7 @@ class DownloadService : Service() {
             } catch (e: Throwable) {
                 db.setStatus(id, "FAILED", e.message ?: "failed")
                 notifyState(id)
+                DownloadHub.listener?.invoke("fail", db.getDownload(id)?.name ?: "")
             } finally {
                 DownloadHub.speed.remove(id)
                 running.remove(id, this)
@@ -348,6 +349,7 @@ class DownloadService : Service() {
             db.finishDownload(id, uri.toString(), part.length())
             part.delete()
             notifyState(id)
+            DownloadHub.listener?.invoke("done", name)
         }
 
         private fun publish(part: File, name: String, mimeHint: String): Uri {

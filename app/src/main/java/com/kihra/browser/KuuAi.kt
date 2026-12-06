@@ -32,6 +32,25 @@ object KuuAi {
         Prov("custom", "Custom (any OpenAI-style address)", "openai", "", "", "", true)
     )
 
+    @Volatile var lastError = ""
+
+    /** Cleans a pasted key: removes spaces, new lines, quotes and a leading "Bearer". */
+    fun cleanKey(s: String): String {
+        var k = s.trim().trim('"', '\'', '`')
+        if (k.startsWith("Bearer ", true)) k = k.substring(7)
+        return k.replace(Regex("\\s+"), "")
+    }
+
+    fun modelFor(p: SharedPreferences, pr: Prov): String =
+        p.getString("ai_model_" + pr.id, null)?.takeIf { it.isNotBlank() } ?: pr.model
+
+    private fun hint(code: Int): String = when (code) {
+        401, 403 -> "HTTP $code: the key was rejected (wrong, expired or for another AI)"
+        404 -> "HTTP 404: wrong model name or API address"
+        429 -> "HTTP 429: out of free quota or too many requests"
+        else -> "HTTP $code"
+    }
+
     private val ACTIONS = setOf("newtab", "private", "tint", "downloads", "settings", "bookmark")
 
     const val DEFAULT_PERSONA =
@@ -81,7 +100,7 @@ object KuuAi {
 
     fun ask(ctx: Context, text: String, st: KuuStats, level: Int, done: (Reply?) -> Unit) {
         Thread {
-            val r = try { chatOnce(ctx, text, st, level) } catch (e: Exception) { null }
+            val r = try { chatOnce(ctx, text, st, level) } catch (e: Exception) { lastError = e.message ?: e.javaClass.simpleName; null }
             done(r)
         }.start()
     }
@@ -100,14 +119,14 @@ object KuuAi {
 
     private fun chatOnce(ctx: Context, text: String, st: KuuStats, level: Int): Reply? {
         val p = Cfg.prefs(ctx)
-        val key = getKey(ctx) ?: return null
+        val key = getKey(ctx) ?: run { lastError = "no API key saved"; return null }
         val system = systemPrompt(ctx, st, level)
         val hist = KuuMemory.history(ctx).takeLast(24).toMutableList()
         hist.add(Pair("user", text))
         val msgs = normalize(hist)
         val raw = callModel(p, key, system, msgs)
         val reply = parse(ctx, raw)
-        if (reply.text.isBlank()) return null
+        if (reply.text.isBlank()) { lastError = "empty answer"; return null }
         KuuMemory.addTurn(ctx, text, reply.text)
         return reply
     }
@@ -178,7 +197,7 @@ object KuuAi {
         c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
         val code = c.responseCode
         val txt = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
-        if (code !in 200..299) throw IOException("HTTP $code " + txt.take(160))
+        if (code !in 200..299) throw IOException(hint(code) + " | " + txt.take(100))
         return txt
     }
 

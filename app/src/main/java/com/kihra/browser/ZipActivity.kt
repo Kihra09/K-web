@@ -159,13 +159,13 @@ class ZipActivity : AppCompatActivity() {
     /** Copies one entry into Downloads/<zip name>/... and (optionally) opens it. */
     private fun extractOne(path: String, thenOpen: Boolean) {
         val z = zip ?: return
-        Toast.makeText(this, "Extracting...", Toast.LENGTH_SHORT).show()
+        Pop.show(this, "Extracting...")
         Thread {
             val uri = writeEntry(z, path)
             ui.post {
-                if (uri == null) Toast.makeText(this, "Could not extract that file", Toast.LENGTH_SHORT).show()
+                if (uri == null) Pop.show(this, "Could not extract that file")
                 else if (thenOpen) FileOpener.open(this, uri, path.substringAfterLast('/'), "")
-                else Toast.makeText(this, "Saved to Downloads/$base \u2661", Toast.LENGTH_SHORT).show()
+                else Pop.show(this, "Saved to Downloads/$base \u2661")
             }
         }.start()
     }
@@ -194,7 +194,7 @@ class ZipActivity : AppCompatActivity() {
     private fun extractAll() {
         val z = zip ?: return
         val files = all.filter { !it.path.endsWith("/") }
-        if (files.isEmpty()) { Toast.makeText(this, "Nothing to extract", Toast.LENGTH_SHORT).show(); return }
+        if (files.isEmpty()) { Pop.show(this, "Nothing to extract"); return }
         val dlg = AlertDialog.Builder(this).setTitle("Extracting \u2661").setMessage("0 / " + files.size).setCancelable(false).create()
         dlg.show()
         Thread {
@@ -205,7 +205,7 @@ class ZipActivity : AppCompatActivity() {
             }
             ui.post {
                 dlg.dismiss()
-                Toast.makeText(this, "Extracted $ok files to Downloads/$base \u2661", Toast.LENGTH_LONG).show()
+                Pop.show(this, "Extracted $ok files to Downloads/$base \u2661")
             }
         }.start()
     }

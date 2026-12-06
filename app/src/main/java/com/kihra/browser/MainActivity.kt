@@ -91,6 +91,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var bar: LinearLayout
     private lateinit var urlField: EditText
     private lateinit var tabsBtn: Button
+    private lateinit var newTabBtn: Button
     private lateinit var backBtn: Button
     private lateinit var fwdBtn: Button
     private lateinit var reloadBtn: Button
@@ -251,8 +252,10 @@ class MainActivity : AppCompatActivity() {
             this, pullFrame, { tabs }, { cur },
             { intArrayOf(p.getInt("c_text", Cfg.D_TEXT), p.getInt("c_bar", Cfg.D_BAR), p.getInt("c_bg", Cfg.D_BG)) },
             { t, done -> captureThumb(t, done) },
-            { t -> select(t) }, { t -> requestClose(t) }, { priv -> newTab(priv) }
+            { t -> select(t) }, { t -> requestClose(t) }, { priv -> newTab(priv) },
+            { if (LocalPlayer.active()) "\u266A " + LocalPlayer.name else null }, { openPlayer() }, { LocalPlayer.stop() }
         )
+        LocalPlayer.onChange = { runOnUiThread { refreshTaskbar(true); tabsPanel.refresh() } }
         tabsPanel.start()
         pullHint.background = pixelBox(0xF2FFFFFF.toInt(), 0xFF4B2BC4.toInt(), 2)
         pullHint.setTextColor(0xFF4B2BC4.toInt())
@@ -287,7 +290,7 @@ class MainActivity : AppCompatActivity() {
         reloadBtn = bar.findViewById(R.id.reloadBtn)
         starBtn = bar.findViewById(R.id.starBtn)
         val menuBtn = bar.findViewById<Button>(R.id.menuBtn)
-        val newTabBtn = bar.findViewById<Button>(R.id.newTabBtn)
+        newTabBtn = bar.findViewById(R.id.newTabBtn)
         barTexts = listOf(urlField, urlLock, urlClear, tabsBtn, backBtn, fwdBtn, reloadBtn, starBtn, menuBtn, newTabBtn)
 
         urlField.setOnEditorActionListener { _, _, _ -> go(urlField.text.toString()); true }
@@ -341,7 +344,7 @@ class MainActivity : AppCompatActivity() {
                     urlField.hasFocus() || startSearch.hasFocus() -> hideKeyboard()
                     t != null && t.canBack -> t.session.goBack()
                     t != null && tabs.size > 1 -> closeTab(t)
-                    else -> finish()
+                    else -> if (MediaHub.remote != null) moveTaskToBack(true) else finish()
                 }
             }
         })
@@ -382,6 +385,9 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        DownloadHub.listener = { ev, name ->
+            runOnUiThread { Pop.show(this, if (ev == "done") "Download finished \u2661 " + name else "Download failed: " + name) }
+        }
         placeBar()
         applyTheme(true)
         refreshDial()
@@ -408,6 +414,7 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         if (isFinishing && p.getBoolean("clear_exit", false)) db.clear("history")
         sfx.release()
+        if (isFinishing) { LocalPlayer.onChange = null; LocalPlayer.stop(); MediaHub.shutdown(this) }
         super.onDestroy()
     }
 
@@ -418,6 +425,7 @@ class MainActivity : AppCompatActivity() {
         pub.forEach { arr.put(it.url) }
         val pins = JSONArray()
         pub.forEach { pins.put(it.pinned) }
+        DownloadHub.listener = null
         handler.removeCallbacks(clockTick)
         p.edit().putString("tabs", arr.toString()).putInt("tab_idx", pub.indexOf(cur).coerceAtLeast(0)).putInt("blocked", blocked).putString("tab_pins", pins.toString()).apply()
     }
@@ -460,7 +468,7 @@ class MainActivity : AppCompatActivity() {
         cur = t
         gecko.setSession(t.session)
         t.session.setActive(true)
-        tabs.filter { it !== t && it.session.isOpen }.forEach { it.session.setActive(false) }
+        tabs.filter { it !== t && it.session.isOpen && it.media == null }.forEach { it.session.setActive(false) }
         refreshUi()
     }
 
@@ -473,6 +481,7 @@ class MainActivity : AppCompatActivity() {
         rec?.let { showUndo(it) }
         if (tabs.isEmpty()) newTab(false)
         else if (cur === t) select(tabs[minOf(idx, tabs.size - 1)])
+        MediaHub.release(this, t.remote)
         t.session.close()
         sfx.pop()
         kuu.onTabs(tabs.size)
@@ -635,6 +644,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         attachPermissions(s)
+        attachMedia(t)
 
         s.promptDelegate = object : PromptDelegate {
             override fun onAlertPrompt(session: GeckoSession, prompt: PromptDelegate.AlertPrompt): GeckoResult<PromptDelegate.PromptResponse>? {
@@ -837,7 +847,7 @@ class MainActivity : AppCompatActivity() {
         if (txt.isNullOrBlank()) toast("Clipboard is empty") else go(txt)
     }
 
-    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
+    private fun toast(s: String) = Pop.show(this, s)
 
     // ---------- dialogs ----------
 
@@ -865,7 +875,9 @@ class MainActivity : AppCompatActivity() {
         m.menu.add(0, 17, 0, "Text size: " + (Cfg.ZOOMS[p.getInt("zoom", 1).coerceIn(0, Cfg.ZOOMS.size - 1)] * 100).toInt() + "%")
         m.menu.add(0, 19, 0, "Screen shader: " + ScreenFx.NAMES[p.getInt("fx", 0).coerceIn(0, ScreenFx.NAMES.size - 1)])
         m.menu.add(0, 18, 0, if (t?.pinned == true) "Unpin this tab" else "Pin this tab")
+        if (LocalPlayer.active()) m.menu.add(0, 21, 0, "Player.exe: " + LocalPlayer.name)
         m.menu.add(0, 9, 0, "Settings")
+        m.menu.add(0, 20, 0, "Exit K-web")
         m.setOnMenuItemClickListener {
             when (it.itemId) {
                 1 -> newHomeTab()
@@ -887,6 +899,8 @@ class MainActivity : AppCompatActivity() {
                 17 -> cycleZoom()
                 19 -> cycleFx()
                 18 -> cur?.let { c -> c.pinned = !c.pinned; refreshTaskbar(true); tabsPanel.refresh() }
+                20 -> exitApp()
+                21 -> openPlayer()
             }
             true
         }
@@ -933,7 +947,7 @@ class MainActivity : AppCompatActivity() {
         urlField.hint = if (t.private) "\u263E private tab - nothing is saved" else "Search or enter address"
         startPage.visibility = if (t.url.isEmpty()) View.VISIBLE else View.GONE
         startLabel.text = if (t.private) "Private tab \u263E" else "K-web \u2661"
-        startDial.visibility = if (t.private) View.GONE else View.VISIBLE
+        startDial.visibility = if (t.private || isLand()) View.GONE else View.VISIBLE
         refreshUrlText()
         backBtn.alpha = if (t.canBack) 1f else 0.35f
         fwdBtn.alpha = if (t.canFwd) 1f else 0.35f
@@ -1203,7 +1217,8 @@ class MainActivity : AppCompatActivity() {
 
     /** Windowed = desktop wallpaper, framed K-web.exe window and taskbar. Fullscreen = just the browser. */
     private fun applyChrome() {
-        val bare = winFull || fullscreen || inPip
+        val land = isLand()
+        val bare = winFull || fullscreen || inPip || land
         val barC = p.getInt("c_bar", Cfg.D_BAR)
         val ink = p.getInt("c_text", Cfg.D_TEXT)
         winTitleBar.visibility = if (bare) View.GONE else View.VISIBLE
@@ -1226,17 +1241,20 @@ class MainActivity : AppCompatActivity() {
         }
         fsRestore.visibility = if (winFull && !fullscreen && !inPip) View.VISIBLE else View.GONE
         val c = WindowInsetsControllerCompat(window, window.decorView)
-        if (winFull || fullscreen) {
+        if (winFull || fullscreen || land) {
             c.hide(WindowInsetsCompat.Type.systemBars())
             c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         } else c.show(WindowInsetsCompat.Type.systemBars())
+        layoutBar(land)
+        startTag.visibility = if (land) View.GONE else View.VISIBLE
+        startLabel.textSize = if (land) 22f else 34f
         applyTheme(false)
     }
 
     private fun refreshTaskbar(force: Boolean) {
         val sig = tabs.joinToString("|") {
-            it.label().take(14) + (if (it === cur) "*" else "") + (if (it.pinned) "p" else "") + (if (it.private) "x" else "")
-        }
+            it.label().take(14) + (if (it === cur) "*" else "") + (if (it.pinned) "p" else "") + (if (it.private) "x" else "") + (if (it.media != null) "m" else "")
+        } + LocalPlayer.sig()
         if (!force && sig == tbSig) return
         tbSig = sig
         val ink = p.getInt("c_text", Cfg.D_TEXT)
@@ -1253,7 +1271,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             cell.addView(TextView(this).apply {
-                text = (if (t.pinned) "\u2605 " else "") + (if (t.private) "\u263E " else "") + t.label()
+                text = (if (t.media != null) "\u266A " else "") + (if (t.pinned) "\u2605 " else "") + (if (t.private) "\u263E " else "") + t.label()
                 textSize = 13f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
                 setTextColor(ink); gravity = Gravity.CENTER_VERTICAL
                 setPadding(px(10), 0, px(2), 0)
@@ -1268,6 +1286,94 @@ class MainActivity : AppCompatActivity() {
             })
             tbTabs.addView(cell)
         }
+        if (LocalPlayer.active()) {
+            val chip = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = pixelBox(0xFFFFD1F0.toInt(), ink, 2)
+                layoutParams = LinearLayout.LayoutParams(px(150), LinearLayout.LayoutParams.MATCH_PARENT).apply {
+                    marginStart = px(5); topMargin = px(4); bottomMargin = px(4)
+                }
+            }
+            chip.addView(TextView(this).apply {
+                text = "\u266A " + LocalPlayer.name
+                textSize = 13f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+                setTextColor(ink); gravity = Gravity.CENTER_VERTICAL
+                setPadding(px(10), 0, px(2), 0)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+                setOnClickListener { openPlayer() }
+            })
+            chip.addView(TextView(this).apply {
+                text = "\u2715"; textSize = 13f; setTextColor(ink); gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(px(32), LinearLayout.LayoutParams.MATCH_PARENT)
+                setOnClickListener { LocalPlayer.stop() }
+            })
+            tbTabs.addView(chip)
+        }
+    }
+
+    private fun isLand() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    override fun onConfigurationChanged(c: Configuration) {
+        super.onConfigurationChanged(c)
+        applyChrome()
+        refreshUi()
+    }
+
+    /** Landscape: the second button row folds into the address row, so the whole toolbar is one slim bar. */
+    private fun layoutBar(land: Boolean) {
+        val row1 = bar.findViewById<LinearLayout>(R.id.barRow1)
+        val row2 = bar.findViewById<LinearLayout>(R.id.barRow2)
+        val inRow1 = backBtn.parent === row1
+        if (land != inRow1) {
+            for (b in listOf(backBtn, fwdBtn, reloadBtn, newTabBtn, starBtn)) {
+                (b.parent as? ViewGroup)?.removeView(b)
+                if (land) {
+                    b.minWidth = px(40)
+                    row1.addView(b, row1.indexOfChild(tabsBtn), LinearLayout.LayoutParams(px(40), px(44)))
+                } else {
+                    b.minWidth = 0
+                    row2.addView(b, LinearLayout.LayoutParams(0, px(42), 1f))
+                }
+            }
+        }
+        row2.visibility = if (land) View.GONE else View.VISIBLE
+    }
+
+    private fun openPlayer() {
+        if (!LocalPlayer.active()) return
+        startActivity(Intent(this, PlayerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+    }
+
+    /** Web pages that play audio/video keep going in the background, with notification controls. */
+    private fun attachMedia(t: Tab) {
+        t.session.setMediaSessionDelegate(object : GeckoSession.MediaSession.Delegate {
+            override fun onActivated(session: GeckoSession, mediaSession: GeckoSession.MediaSession) {
+                t.media = mediaSession; mediaChanged(t)
+            }
+            override fun onDeactivated(session: GeckoSession, mediaSession: GeckoSession.MediaSession) {
+                if (t.media === mediaSession) { t.media = null; t.mediaPlaying = false }
+                mediaChanged(t)
+            }
+            override fun onMetadata(session: GeckoSession, mediaSession: GeckoSession.MediaSession, meta: GeckoSession.MediaSession.Metadata) {
+                t.mediaTitle = meta.title ?: ""; mediaChanged(t)
+            }
+            override fun onPlay(session: GeckoSession, mediaSession: GeckoSession.MediaSession) {
+                t.mediaPlaying = true; mediaChanged(t)
+            }
+            override fun onPause(session: GeckoSession, mediaSession: GeckoSession.MediaSession) {
+                t.mediaPlaying = false; mediaChanged(t)
+            }
+            override fun onStop(session: GeckoSession, mediaSession: GeckoSession.MediaSession) {
+                t.mediaPlaying = false; t.media = null; mediaChanged(t)
+            }
+        })
+    }
+
+    private fun mediaChanged(t: Tab) {
+        if (t.media != null) MediaHub.publish(this, t.remote, t.mediaTitle.ifEmpty { t.label() }, t.mediaPlaying)
+        else MediaHub.release(this, t.remote)
+        refreshTaskbar(false)
     }
 
     private fun showUndo(r: ClosedTab) {
@@ -1317,6 +1423,7 @@ class MainActivity : AppCompatActivity() {
         warnTab = t
         warnUrl = url
         warnHost.text = url
+        warnMsg.visibility = if (isLand()) View.GONE else View.VISIBLE
         warnPage.visibility = View.VISIBLE
         kuu.say(Mood.SAD, "careful... that site isn't secure \u2661")
     }
