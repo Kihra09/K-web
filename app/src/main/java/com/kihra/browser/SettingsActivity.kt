@@ -170,6 +170,14 @@ class SettingsActivity : AppCompatActivity() {
                 .setPositiveButton("Save") { _, _ -> p.edit().putInt("fx_level", bar.progress).apply(); toast("Saved \u2661") }
                 .setNegativeButton("Cancel", null).show()
         }
+        pxBtn(general, "Pull to refresh") {
+            val opts = arrayOf("Off", "Top edge only (default)", "Anywhere on the page")
+            AlertDialog.Builder(this).setTitle("Pull to refresh \u2661")
+                .setSingleChoiceItems(opts, p.getInt("pull_mode", 1).coerceIn(0, 2)) { dlg, which ->
+                    p.edit().putInt("pull_mode", which).apply(); toast(opts[which]); dlg.dismiss()
+                }
+                .setNegativeButton("Cancel", null).show()
+        }
         pxBtn(general, "Text size (tap to change)") {
             val n = (p.getInt("zoom", 1) + 1) % Cfg.ZOOMS.size
             p.edit().putInt("zoom", n).apply()

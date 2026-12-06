@@ -121,6 +121,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tbStart: TextView
     private lateinit var tbTabs: LinearLayout
     private lateinit var tbClock: TextView
+    private lateinit var tbUndo: TextView
+    private class ClosedTab(val url: String, val idx: Int, val pinned: Boolean, val priv: Boolean)
+    private var undoTab: ClosedTab? = null
+    private val undoHide = Runnable { hideUndo() }
     private lateinit var urlBox: LinearLayout
     private lateinit var urlLock: TextView
     private lateinit var urlClear: TextView
@@ -225,6 +229,7 @@ class MainActivity : AppCompatActivity() {
         tbStart = findViewById(R.id.tbStart)
         tbTabs = findViewById(R.id.tbTabs)
         tbClock = findViewById(R.id.tbClock)
+        tbUndo = findViewById(R.id.tbUndo)
         sugBox = findViewById(R.id.sugBox)
         warnPage = findViewById(R.id.warnPage)
         warnCard = findViewById(R.id.warnCard)
@@ -257,6 +262,8 @@ class MainActivity : AppCompatActivity() {
             pullHint.alpha = f.coerceAtMost(1f)
             pullHint.translationY = f.coerceAtMost(1f) * px(44) - px(30)
         }
+        pullFrame.mode = { p.getInt("pull_mode", 1) }
+        pullFrame.lastScroll = { cur?.lastScrollMs ?: 0L }
         pullFrame.onRefresh = { cur?.session?.reload(); sfx.pop() }
         findField = findViewById(R.id.findField)
         findViewById<Button>(R.id.findNext).setOnClickListener { findIn(0) }
@@ -460,8 +467,10 @@ class MainActivity : AppCompatActivity() {
     private fun closeTab(t: Tab) {
         val idx = tabs.indexOf(t)
         if (idx < 0) return
+        val rec = if (t.url.isNotEmpty()) ClosedTab(t.url, idx, t.pinned, t.private) else null
         tabs.removeAt(idx)
         if (!t.private && t.url.isNotEmpty()) { closed.addLast(t.url); if (closed.size > 10) closed.removeFirst() }
+        rec?.let { showUndo(it) }
         if (tabs.isEmpty()) newTab(false)
         else if (cur === t) select(tabs[minOf(idx, tabs.size - 1)])
         t.session.close()
@@ -612,7 +621,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         s.scrollDelegate = object : GeckoSession.ScrollDelegate {
-            override fun onScrollChanged(session: GeckoSession, scrollX: Int, scrollY: Int) { t.scrollY = scrollY }
+            override fun onScrollChanged(session: GeckoSession, scrollX: Int, scrollY: Int) { t.scrollY = scrollY; t.lastScrollMs = SystemClock.uptimeMillis() }
         }
 
         s.contentBlockingDelegate = object : ContentBlocking.Delegate {
@@ -1132,6 +1141,7 @@ class MainActivity : AppCompatActivity() {
         taskbar.background = pixelBox(barC, ink, 2)
         tbStart.setTextColor(ink); tbStart.background = pixelBox(0xFFFFD1F0.toInt(), ink, 2)
         tbClock.setTextColor(ink)
+        tbUndo.setTextColor(ink); tbUndo.background = pixelBox(0xFFFFD1F0.toInt(), ink, 2)
         winTitleBar.setBackgroundColor(barC)
         winTitle.setTextColor(ink)
         // small to look at, big to tap: the drawn box is inset inside a 46x40dp touch area
@@ -1151,6 +1161,7 @@ class MainActivity : AppCompatActivity() {
         fsRestore.setOnClickListener { setWinFull(false) }
         tbStart.setOnClickListener { goHome() }
         tbStart.setOnLongClickListener { showMenu(tbStart); true }
+        tbUndo.setOnClickListener { undoClose() }
         warnBack.setOnClickListener { hideWarning() }
         warnGo.setOnClickListener {
             val h = hostOf(warnUrl)
@@ -1233,20 +1244,58 @@ class MainActivity : AppCompatActivity() {
         val acc = p.getInt("c_accent", Cfg.D_ACC)
         tbTabs.removeAllViews()
         for (t in tabs) {
-            val b = TextView(this).apply {
+            val cell = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = pixelBox(if (t === cur) alpha(acc, 200) else bg, ink, 2)
+                layoutParams = LinearLayout.LayoutParams(px(150), LinearLayout.LayoutParams.MATCH_PARENT).apply {
+                    marginStart = px(5); topMargin = px(4); bottomMargin = px(4)
+                }
+            }
+            cell.addView(TextView(this).apply {
                 text = (if (t.pinned) "\u2605 " else "") + (if (t.private) "\u263E " else "") + t.label()
                 textSize = 13f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
                 setTextColor(ink); gravity = Gravity.CENTER_VERTICAL
-                setPadding(px(10), 0, px(10), 0)
-                background = pixelBox(if (t === cur) alpha(acc, 200) else bg, ink, 2)
-                layoutParams = LinearLayout.LayoutParams(px(124), LinearLayout.LayoutParams.MATCH_PARENT).apply {
-                    marginStart = px(5); topMargin = px(4); bottomMargin = px(4)
-                }
+                setPadding(px(10), 0, px(2), 0)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
                 setOnClickListener { select(t) }
                 setOnLongClickListener { requestClose(t); true }
-            }
-            tbTabs.addView(b)
+            })
+            cell.addView(TextView(this).apply {
+                text = "\u2715"; textSize = 13f; setTextColor(ink); gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(px(32), LinearLayout.LayoutParams.MATCH_PARENT)
+                setOnClickListener { requestClose(t) }
+            })
+            tbTabs.addView(cell)
         }
+    }
+
+    private fun showUndo(r: ClosedTab) {
+        undoTab = r
+        tbUndo.visibility = View.VISIBLE
+        handler.removeCallbacks(undoHide)
+        handler.postDelayed(undoHide, 6000)
+    }
+
+    private fun hideUndo() {
+        undoTab = null
+        tbUndo.visibility = View.GONE
+        handler.removeCallbacks(undoHide)
+    }
+
+    /** Brings the last closed tab back at its old position. */
+    private fun undoClose() {
+        val r = undoTab ?: return
+        hideUndo()
+        sfx.blip()
+        val t = newTab(r.priv, r.url)
+        tabs.remove(t)
+        tabs.add(r.idx.coerceIn(0, tabs.size), t)
+        t.pinned = r.pinned
+        closed.remove(r.url)
+        kuu.onTabs(tabs.size)
+        refreshTaskbar(true)
+        tabsPanel.refresh()
     }
 
     private fun updateClock() {

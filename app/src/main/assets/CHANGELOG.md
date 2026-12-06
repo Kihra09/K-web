@@ -1,5 +1,10 @@
 # K-web changelog (Tempo)
 
+## update17 - v1.16.0
+- Vex: every taskbar tab has a small ✕ at its right end; after closing, an "undo" chip shows in the taskbar for 6 s and restores the tab at its old position (pinned tabs still ask first)
+- Vex + Pixel: pull-to-refresh redesigned: drag must start in the top 80dp edge, needs a 150dp pull, is ignored for 0.7 s after any page scroll, and only works when the page is at the very top. New setting General.exe > Pull to refresh (off / top edge / anywhere)
+- Tempo: version 1.16.0, release notes below
+
 ## update16 - v1.15.0
 - Vex: 14 screen shaders over the whole app (CRT Classic, CRT Curved Glass, Trinitron, Old TV Static, VHS Tape, Game Boy, Amber Terminal, Green Phosphor, Sepia Film, Neon Vaporwave, Dream Bloom, LCD Pixel Grid, Blueprint, Arcade Cabinet) with a strength slider; quick switch in the menu
 - Vex: Kuu AI works with any provider: Gemini, Groq, OpenRouter, Grok, OpenAI, Claude, Mistral, DeepSeek, your own computer, or any OpenAI-style address. Each provider keeps its own key; free options listed
