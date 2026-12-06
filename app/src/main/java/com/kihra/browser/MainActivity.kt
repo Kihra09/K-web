@@ -386,7 +386,10 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         DownloadHub.listener = { ev, name ->
-            runOnUiThread { Pop.show(this, if (ev == "done") "Download finished \u2661 " + name else "Download failed: " + name) }
+            runOnUiThread {
+                Pop.show(this, if (ev == "done") "Download finished \u2661 " + name else "Download failed: " + name)
+                if (ev == "done") kuu.say(Mood.PARTY, "got it~ your download is done!")
+            }
         }
         placeBar()
         applyTheme(true)
@@ -1281,7 +1284,7 @@ class MainActivity : AppCompatActivity() {
             })
             cell.addView(TextView(this).apply {
                 text = "\u2715"; textSize = 13f; setTextColor(ink); gravity = Gravity.CENTER
-                layoutParams = LinearLayout.LayoutParams(px(32), LinearLayout.LayoutParams.MATCH_PARENT)
+                layoutParams = LinearLayout.LayoutParams(px(38), LinearLayout.LayoutParams.MATCH_PARENT)
                 setOnClickListener { requestClose(t) }
             })
             tbTabs.addView(cell)
@@ -1305,7 +1308,7 @@ class MainActivity : AppCompatActivity() {
             })
             chip.addView(TextView(this).apply {
                 text = "\u2715"; textSize = 13f; setTextColor(ink); gravity = Gravity.CENTER
-                layoutParams = LinearLayout.LayoutParams(px(32), LinearLayout.LayoutParams.MATCH_PARENT)
+                layoutParams = LinearLayout.LayoutParams(px(38), LinearLayout.LayoutParams.MATCH_PARENT)
                 setOnClickListener { LocalPlayer.stop() }
             })
             tbTabs.addView(chip)

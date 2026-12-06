@@ -12,7 +12,7 @@ object GeckoHolder {
     @Synchronized
     fun get(ctx: Context, adblock: Boolean): GeckoRuntime {
         rt?.let { return it }
-        val r = GeckoRuntime.create(ctx.applicationContext, GeckoRuntimeSettings.Builder().build())
+        val r = GeckoRuntime.create(ctx.applicationContext, GeckoRuntimeSettings.Builder().aboutConfigEnabled(true).build())
         if (adblock) {
             val cb = r.settings.contentBlocking
             cb.setAntiTracking(

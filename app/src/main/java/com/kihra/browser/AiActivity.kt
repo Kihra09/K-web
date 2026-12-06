@@ -153,16 +153,25 @@ class AiActivity : AppCompatActivity() {
             if (hasKey(pr)) "A key is saved. Paste a new one below to replace it." else "Paste your API key below."
         } else "This one runs on your own computer, no key needed."
 
+        val showBase = pr.id == "local" || pr.id == "custom"
         val key = field("API key", "", true)
-        val model = field("model name", p.getString("ai_model_" + pr.id, null)?.takeIf { it.isNotBlank() } ?: pr.model, false)
-        val base = field("API address", p.getString("ai_base_" + pr.id, null)?.takeIf { it.isNotBlank() } ?: pr.base, false)
+        val base = field("API address", KuuAi.baseFor(p, pr), false)
+        var chosen = KuuAi.modelFor(p, pr)
+        fun modelLabel(m: String) = "Model: " + m.ifEmpty { "tap to choose" } + "  \u25BE"
+        val modelBtn = link(modelLabel(chosen), CYAN) { }
+        fun baseNow(): String = if (showBase) base.text.toString().trim() else KuuAi.baseFor(p, pr)
+        fun keyNow(): String = KuuAi.cleanKey(key.text.toString()).ifEmpty { SecureStore.get(this, "ai_key_" + pr.id) ?: "" }
+        modelBtn.setOnClickListener {
+            pickModel(pr, chosen, status, { baseNow() }, { keyNow() }) { m ->
+                chosen = m
+                modelBtn.text = modelLabel(m)
+            }
+        }
 
         col.addView(status)
         if (pr.needsKey) { col.addView(label("API key")); col.addView(key) }
-        col.addView(label("Model"))
-        col.addView(model)
-        col.addView(label("Address (ends with /v1 for OpenAI-style)"))
-        col.addView(base)
+        col.addView(modelBtn)
+        if (showBase) { col.addView(label("Address (ends with /v1 for OpenAI-style)")); col.addView(base) }
         if (pr.keyUrl.isNotEmpty()) {
             col.addView(link("Get a key (opens in K-web)", CYAN) {
                 startActivity(Intent(this, MainActivity::class.java).setAction(Intent.ACTION_VIEW).setData(Uri.parse(pr.keyUrl)))
@@ -187,10 +196,11 @@ class AiActivity : AppCompatActivity() {
         fun save(): Boolean {
             val k = KuuAi.cleanKey(key.text.toString())
             if (k.isNotEmpty()) SecureStore.put(this, "ai_key_" + pr.id, k)
-            val b = base.text.toString().trim()
+            val b = baseNow()
             if (b.isEmpty()) { status.text = "Fill in the API address first."; return false }
             if (pr.needsKey && k.isEmpty() && !hasKey(pr)) { status.text = "Paste an API key first."; return false }
-            p.edit().putString("ai_model_" + pr.id, model.text.toString().trim())
+            if (chosen.isBlank()) { status.text = "Choose a model first."; return false }
+            p.edit().putString("ai_model_" + pr.id, chosen)
                 .putString("ai_base_" + pr.id, b).putString("ai_provider", pr.id).apply()
             key.setText("")
             if (k.isNotEmpty()) status.text = "Saved. Key ends in ..." + k.takeLast(4) + " (" + k.length + " characters)."
@@ -212,6 +222,48 @@ class AiActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    /** A list to choose from (saved list + known models), a button that loads the provider's full list, and a "type it" escape hatch. */
+    private fun pickModel(
+        pr: KuuAi.Prov, current: String, status: TextView,
+        baseNow: () -> String, keyNow: () -> String, onPick: (String) -> Unit
+    ) {
+        val names = (listOf(current) + KuuAi.cachedModels(p, pr) + KuuAi.defaultModels(pr)).filter { it.isNotBlank() }.distinct()
+        val items = names + listOf("\u21BB Load the full list from the provider", "\u270E Type a name...")
+        AlertDialog.Builder(this).setTitle("Choose a model")
+            .setSingleChoiceItems(items.toTypedArray(), names.indexOf(current)) { d, which ->
+                d.dismiss()
+                when {
+                    which < names.size -> onPick(names[which])
+                    which == names.size -> {
+                        status.text = "Loading the model list..."
+                        KuuAi.fetchModels(p, pr, baseNow(), keyNow()) { list, err ->
+                            runOnUiThread {
+                                if (list != null) {
+                                    status.text = "Loaded " + list.size + " models."
+                                    pickModel(pr, current, status, baseNow, keyNow, onPick)
+                                } else status.text = "Could not load the list: $err"
+                            }
+                        }
+                    }
+                    else -> typeModel(current, onPick)
+                }
+            }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    private fun typeModel(current: String, onPick: (String) -> Unit) {
+        val e = field("model name", current, false)
+        val box = LinearLayout(this)
+        box.setPadding(dp(20), dp(8), dp(20), 0)
+        box.addView(e, LinearLayout.LayoutParams(MATCH, WRAP))
+        AlertDialog.Builder(this).setTitle("Model name").setView(box)
+            .setPositiveButton("OK") { _, _ ->
+                val v = e.text.toString().trim()
+                if (v.isNotEmpty()) onPick(v)
+            }
+            .setNegativeButton("Cancel", null).show()
     }
 
     override fun onSupportNavigateUp(): Boolean { finish(); return true }

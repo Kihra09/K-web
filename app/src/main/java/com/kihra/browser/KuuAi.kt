@@ -78,11 +78,9 @@ object KuuAi {
         return PROVIDERS.firstOrNull { it.id == id } ?: PROVIDERS[0]
     }
 
-    fun base(p: SharedPreferences): String =
-        p.getString("ai_base_" + prov(p).id, null)?.takeIf { it.isNotBlank() } ?: prov(p).base
+    fun base(p: SharedPreferences): String = baseFor(p, prov(p))
 
-    fun model(p: SharedPreferences): String =
-        p.getString("ai_model_" + prov(p).id, null)?.takeIf { it.isNotBlank() } ?: prov(p).model
+    fun model(p: SharedPreferences): String = modelFor(p, prov(p))
 
     /** The saved key for the chosen provider (each provider keeps its own). */
     fun getKey(ctx: Context): String? {
@@ -182,9 +180,77 @@ object KuuAi {
         val arr = JSONArray()
         arr.put(JSONObject().put("role", "system").put("content", system))
         for ((r, c) in msgs) arr.put(JSONObject().put("role", r).put("content", c))
-        val body = JSONObject().put("model", model(p)).put("max_tokens", 260).put("messages", arr).toString()
-        val res = post("$root/chat/completions", mapOf("Authorization" to "Bearer $key", "content-type" to "application/json"), body)
-        return JSONObject(res).getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content")
+        val pr = prov(p)
+        val m = model(p)
+        val body = JSONObject().put("model", m).put("messages", arr)
+        // Gemini "thinking" models spend the token budget thinking and send an empty answer, so give room and turn thinking off on Flash.
+        body.put(if (pr.id == "openai") "max_completion_tokens" else "max_tokens", if (pr.id == "gemini") 2048 else 600)
+        if (pr.id == "gemini" && m.contains("2.5") && m.contains("flash")) body.put("reasoning_effort", "none")
+        val res = post("$root/chat/completions", mapOf("Authorization" to "Bearer $key", "content-type" to "application/json"), body.toString())
+        val choice = JSONObject(res).getJSONArray("choices").getJSONObject(0)
+        val msg = choice.optJSONObject("message")
+        val text = if (msg == null || msg.isNull("content")) "" else msg.optString("content")
+        if (text.isBlank()) throw IOException("the AI sent no text (finish: " + choice.optString("finish_reason", "?") + ")")
+        return text
+    }
+
+    private fun get(url: String, headers: Map<String, String>): String {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.connectTimeout = 15000
+        c.readTimeout = 30000
+        for ((k, v) in headers) c.setRequestProperty(k, v)
+        val code = c.responseCode
+        val txt = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
+        if (code !in 200..299) throw IOException(hint(code) + " | " + txt.take(100))
+        return txt
+    }
+
+    private val SKIP = Regex("embed|whisper|tts|dall-e|moderation|image|audio|realtime|transcribe|rerank|guard|aqa|imagen|veo|robotics|computer-use|live")
+
+    private val MODELS = mapOf(
+        "gemini" to listOf("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro", "gemini-2.0-flash"),
+        "groq" to listOf("llama-3.3-70b-versatile", "llama-3.1-8b-instant", "openai/gpt-oss-20b", "openai/gpt-oss-120b"),
+        "openrouter" to listOf("meta-llama/llama-3.3-70b-instruct:free", "openrouter/auto"),
+        "xai" to listOf("grok-3-mini", "grok-3", "grok-4"),
+        "openai" to listOf("gpt-4o-mini", "gpt-4.1-mini", "gpt-4.1", "gpt-4o"),
+        "anthropic" to listOf("claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"),
+        "mistral" to listOf("mistral-small-latest", "mistral-medium-latest", "mistral-large-latest"),
+        "deepseek" to listOf("deepseek-chat", "deepseek-reasoner"),
+        "local" to listOf("llama3.2", "qwen2.5", "mistral")
+    )
+
+    fun defaultModels(pr: Prov): List<String> = MODELS[pr.id] ?: listOf(pr.model).filter { it.isNotBlank() }
+
+    fun cachedModels(p: SharedPreferences, pr: Prov): List<String> =
+        (p.getString("ai_models_" + pr.id, "") ?: "").split('\n').filter { it.isNotBlank() }
+
+    fun baseFor(p: SharedPreferences, pr: Prov): String =
+        p.getString("ai_base_" + pr.id, null)?.takeIf { it.isNotBlank() } ?: pr.base
+
+    /** Asks the provider which models it offers (GET /models) so nobody has to type a model name. */
+    fun fetchModels(p: SharedPreferences, pr: Prov, base: String, key: String, done: (List<String>?, String) -> Unit) {
+        Thread {
+            try {
+                val root = base.trimEnd('/')
+                if (root.isEmpty()) throw IOException("Set the API address first")
+                val txt = if (pr.type == "anthropic")
+                    get("$root/v1/models?limit=100", mapOf("x-api-key" to key, "anthropic-version" to "2023-06-01"))
+                else get("$root/models", if (key.isBlank() || key == "none") emptyMap() else mapOf("Authorization" to "Bearer $key"))
+                val j = JSONObject(txt)
+                val arr = j.optJSONArray("data") ?: j.optJSONArray("models") ?: throw IOException("no model list in the answer")
+                val out = sortedSetOf<String>()
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i)
+                    val raw = if (o != null) o.optString("id", o.optString("name", "")) else arr.optString(i)
+                    val id = raw.removePrefix("models/")
+                    if (id.isNotBlank() && !SKIP.containsMatchIn(id.lowercase())) out.add(id)
+                }
+                if (out.isEmpty()) throw IOException("the list was empty")
+                val list = out.toList().take(80)
+                p.edit().putString("ai_models_" + pr.id, list.joinToString("\n")).apply()
+                done(list, "")
+            } catch (e: Exception) { done(null, e.message ?: "failed") }
+        }.start()
     }
 
     private fun post(url: String, headers: Map<String, String>, body: String): String {

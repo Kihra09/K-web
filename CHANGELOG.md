@@ -7,6 +7,12 @@
 - Vex + Pixel: proper landscape mode: one slim bar (buttons and address bar merged), no frame, taskbar or status bar, compact start page and warnings, no full-screen keyboard. "Exit K-web" added to the menu
 - Vex + Pixel: pop-ups follow your theme: a small K-web.exe window replaces Android toasts, including download started / finished / failed
 - Vex: new AI.exe screen (Settings > KuuAI.exe): the list of AIs, tap one to paste its key, choose model and address, Test, or remove the key. Pasted keys are cleaned (spaces, quotes, "Bearer"), the saved key's last 4 characters are shown, and errors say why (wrong key, wrong model, no quota)
+- Kuu keeper: Kuu works with Gemini again (Gemini "thinking" ate the answer space, leaving it empty; thinking is off for Flash, more room is given, and an empty or blocked answer now says why). Kuu also cheers when a download finishes
+- Vex: model names are a list now: tap Model in an AI's screen to choose from known models, "Load the full list" asks the AI itself, or type one as a last resort. The address box only shows for My own computer and Custom
+- Bug finder: fixed Player.exe losing its video picture when a second file is opened. Verified every identifier the new code uses against the source
+- UI/UX designer: bigger X targets on taskbar tabs (38dp)
+- Declutterer: one place for model/address defaults, address box hidden when it is not needed
+- Firefox expert: about:config is enabled for power users
 - Glitch: new APIs to watch in the log: GeckoSession.MediaSession.Delegate, Notification.MediaStyle, MediaSession, PictureInPictureParams. doctor.py has a rule for the media names
 - Tempo: version 1.17.0
 

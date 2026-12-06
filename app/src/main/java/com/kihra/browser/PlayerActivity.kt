@@ -34,6 +34,7 @@ class PlayerActivity : AppCompatActivity() {
     private val ui = Handler(Looper.getMainLooper())
     private var root: FrameLayout? = null
     private var surface: SurfaceView? = null
+    private var holder: SurfaceHolder? = null
     private var controls: LinearLayout? = null
     private var playBtn: TextView? = null
     private var seek: SeekBar? = null
@@ -95,9 +96,9 @@ class PlayerActivity : AppCompatActivity() {
         if (video) {
             val sv = SurfaceView(this)
             sv.holder.addCallback(object : SurfaceHolder.Callback {
-                override fun surfaceCreated(h: SurfaceHolder) { LocalPlayer.attach(h) }
+                override fun surfaceCreated(h: SurfaceHolder) { holder = h; LocalPlayer.attach(h) }
                 override fun surfaceChanged(h: SurfaceHolder, f: Int, w: Int, hh: Int) { }
-                override fun surfaceDestroyed(h: SurfaceHolder) { LocalPlayer.detach() }
+                override fun surfaceDestroyed(h: SurfaceHolder) { if (holder === h) { holder = null; LocalPlayer.detach() } }
             })
             r.addView(sv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER))
             surface = sv
