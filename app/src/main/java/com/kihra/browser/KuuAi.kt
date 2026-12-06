@@ -16,9 +16,22 @@ import java.util.Locale
  * a few notes about you (all stored on the phone), and talks to the AI provider you choose with YOUR key.
  */
 object KuuAi {
-    const val DEFAULT_MODEL = "claude-haiku-5-5"
-    const val DEFAULT_OPENAI_MODEL = "gpt-4o-mini"
-    const val DEFAULT_BASE = "https://api.openai.com/v1"
+    class Prov(val id: String, val label: String, val type: String, val base: String, val model: String, val keyUrl: String, val needsKey: Boolean = true)
+
+    /** Any chat AI works. "openai" type = the common OpenAI-style API that Gemini, Grok, Groq, OpenRouter, Mistral, DeepSeek and local servers all speak. */
+    val PROVIDERS = listOf(
+        Prov("gemini", "Google Gemini (has a free tier)", "openai", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-2.5-flash", "https://aistudio.google.com/apikey"),
+        Prov("groq", "Groq (free tier, very fast)", "openai", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile", "https://console.groq.com/keys"),
+        Prov("openrouter", "OpenRouter (many models, some free)", "openai", "https://openrouter.ai/api/v1", "meta-llama/llama-3.3-70b-instruct:free", "https://openrouter.ai/keys"),
+        Prov("xai", "xAI (Grok)", "openai", "https://api.x.ai/v1", "grok-3-mini", "https://console.x.ai"),
+        Prov("openai", "OpenAI (ChatGPT)", "openai", "https://api.openai.com/v1", "gpt-4o-mini", "https://platform.openai.com/api-keys"),
+        Prov("anthropic", "Anthropic (Claude)", "anthropic", "https://api.anthropic.com", "claude-haiku-5-5", "https://console.anthropic.com/settings/keys"),
+        Prov("mistral", "Mistral", "openai", "https://api.mistral.ai/v1", "mistral-small-latest", "https://console.mistral.ai/api-keys"),
+        Prov("deepseek", "DeepSeek", "openai", "https://api.deepseek.com/v1", "deepseek-chat", "https://platform.deepseek.com/api_keys"),
+        Prov("local", "My own computer (Ollama / LM Studio)", "openai", "http://192.168.1.2:11434/v1", "llama3.2", "", false),
+        Prov("custom", "Custom (any OpenAI-style address)", "openai", "", "", "", true)
+    )
+
     private val ACTIONS = setOf("newtab", "private", "tint", "downloads", "settings", "bookmark")
 
     const val DEFAULT_PERSONA =
@@ -41,16 +54,30 @@ object KuuAi {
     fun persona(ctx: Context): String =
         Cfg.prefs(ctx).getString("kuu_persona", null)?.takeIf { it.isNotBlank() } ?: DEFAULT_PERSONA
 
-    fun enabled(ctx: Context): Boolean =
-        Cfg.prefs(ctx).getBoolean("kuu_ai", false) && !SecureStore.get(ctx, "ai_key").isNullOrBlank()
-
-    fun provider(p: SharedPreferences): String = if (p.getString("ai_provider", "anthropic") == "openai") "openai" else "anthropic"
-
-    fun model(p: SharedPreferences): String {
-        val prov = provider(p)
-        return p.getString("ai_model_$prov", null)?.takeIf { it.isNotBlank() }
-            ?: (if (prov == "openai") DEFAULT_OPENAI_MODEL else DEFAULT_MODEL)
+    fun prov(p: SharedPreferences): Prov {
+        val id = p.getString("ai_provider", "gemini")
+        return PROVIDERS.firstOrNull { it.id == id } ?: PROVIDERS[0]
     }
+
+    fun base(p: SharedPreferences): String =
+        p.getString("ai_base_" + prov(p).id, null)?.takeIf { it.isNotBlank() } ?: prov(p).base
+
+    fun model(p: SharedPreferences): String =
+        p.getString("ai_model_" + prov(p).id, null)?.takeIf { it.isNotBlank() } ?: prov(p).model
+
+    /** The saved key for the chosen provider (each provider keeps its own). */
+    fun getKey(ctx: Context): String? {
+        val p = Cfg.prefs(ctx)
+        val pr = prov(p)
+        val k = SecureStore.get(ctx, "ai_key_" + pr.id)
+        if (!k.isNullOrBlank()) return k
+        return if (pr.needsKey) null else "none"
+    }
+
+    fun enabled(ctx: Context): Boolean = Cfg.prefs(ctx).getBoolean("kuu_ai", false) && getKey(ctx) != null
+
+    private fun callModel(p: SharedPreferences, key: String, system: String, msgs: List<Pair<String, String>>): String =
+        if (prov(p).type == "anthropic") anthropic(p, key, system, msgs) else openai(p, key, system, msgs)
 
     fun ask(ctx: Context, text: String, st: KuuStats, level: Int, done: (Reply?) -> Unit) {
         Thread {
@@ -62,12 +89,10 @@ object KuuAi {
     fun test(ctx: Context, done: (Boolean, String) -> Unit) {
         Thread {
             try {
-                val key = SecureStore.get(ctx, "ai_key")
-                if (key.isNullOrBlank()) { done(false, "No API key saved yet"); return@Thread }
+                val key = getKey(ctx)
+                if (key.isNullOrBlank()) { done(false, "No API key saved for " + prov(Cfg.prefs(ctx)).label); return@Thread }
                 val p = Cfg.prefs(ctx)
-                val msgs = listOf(Pair("user", "say hi in five words"))
-                val raw = if (provider(p) == "openai") openai(p, key, "You are Kuu, a cute bunny.", msgs)
-                else anthropic(p, key, "You are Kuu, a cute bunny.", msgs)
+                val raw = callModel(p, key, "You are Kuu, a cute bunny.", listOf(Pair("user", "say hi in five words")))
                 done(true, raw.replace(Regex("\\[\\[[^\\]]*\\]\\]"), "").trim().take(90))
             } catch (e: Exception) { done(false, e.message ?: "failed") }
         }.start()
@@ -75,12 +100,12 @@ object KuuAi {
 
     private fun chatOnce(ctx: Context, text: String, st: KuuStats, level: Int): Reply? {
         val p = Cfg.prefs(ctx)
-        val key = SecureStore.get(ctx, "ai_key") ?: return null
+        val key = getKey(ctx) ?: return null
         val system = systemPrompt(ctx, st, level)
         val hist = KuuMemory.history(ctx).takeLast(24).toMutableList()
         hist.add(Pair("user", text))
         val msgs = normalize(hist)
-        val raw = if (provider(p) == "openai") openai(p, key, system, msgs) else anthropic(p, key, system, msgs)
+        val raw = callModel(p, key, system, msgs)
         val reply = parse(ctx, raw)
         if (reply.text.isBlank()) return null
         KuuMemory.addTurn(ctx, text, reply.text)
@@ -119,7 +144,7 @@ object KuuAi {
         for ((r, c) in msgs) arr.put(JSONObject().put("role", r).put("content", c))
         val body = JSONObject().put("model", model(p)).put("max_tokens", 260).put("system", system).put("messages", arr).toString()
         val res = post(
-            "https://api.anthropic.com/v1/messages",
+            base(p).trimEnd('/') + "/v1/messages",
             mapOf("x-api-key" to key, "anthropic-version" to "2023-06-01", "content-type" to "application/json"),
             body
         )
@@ -133,12 +158,13 @@ object KuuAi {
     }
 
     private fun openai(p: SharedPreferences, key: String, system: String, msgs: List<Pair<String, String>>): String {
-        val base = (p.getString("ai_base", null)?.takeIf { it.isNotBlank() } ?: DEFAULT_BASE).trimEnd('/')
+        val root = base(p).trimEnd('/')
+        if (root.isEmpty()) throw IOException("Set the API address first")
         val arr = JSONArray()
         arr.put(JSONObject().put("role", "system").put("content", system))
         for ((r, c) in msgs) arr.put(JSONObject().put("role", r).put("content", c))
         val body = JSONObject().put("model", model(p)).put("max_tokens", 260).put("messages", arr).toString()
-        val res = post("$base/chat/completions", mapOf("Authorization" to "Bearer $key", "content-type" to "application/json"), body)
+        val res = post("$root/chat/completions", mapOf("Authorization" to "Bearer $key", "content-type" to "application/json"), body)
         return JSONObject(res).getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content")
     }
 

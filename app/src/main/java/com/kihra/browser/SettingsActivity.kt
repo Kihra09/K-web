@@ -68,7 +68,7 @@ class SettingsActivity : AppCompatActivity() {
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
     private fun askKey() {
         askText("API key", "", false, true) { v ->
-            SecureStore.put(this, "ai_key", v)
+            SecureStore.put(this, "ai_key_" + KuuAi.prov(p).id, v)
             toast(if (v.isBlank()) "Key removed" else "Key saved (encrypted) \u2661")
         }
     }
@@ -119,7 +119,6 @@ class SettingsActivity : AppCompatActivity() {
         sw(general, "Address bar at bottom", "bar_bottom", false)
         sw(general, "Keep screen on", "keep_on", false)
         sw(general, "Show only the site name in the address bar", "host_only", false)
-        sw(general, "Scanlines (retro CRT look)", "scanlines", false)
         sw(general, "8-bit tap sounds", "sfx", false)
         sw(general, "Show Kuu.exe (mascot window)", "mascot", true)
         sw(general, "Download over Wi-Fi only", "dl_wifi", false)
@@ -152,6 +151,23 @@ class SettingsActivity : AppCompatActivity() {
                 .setPositiveButton("Save") { _, _ ->
                     p.edit().putString("home", input.text.toString().trim()).apply(); toast("Saved \u2661")
                 }
+                .setNegativeButton("Cancel", null).show()
+        }
+        pxBtn(general, "Screen shader (CRT, VHS, Game Boy...)") {
+            AlertDialog.Builder(this).setTitle("Pick a screen \u2661")
+                .setSingleChoiceItems(ScreenFx.NAMES.toTypedArray(), p.getInt("fx", 0).coerceIn(0, ScreenFx.NAMES.size - 1)) { dlg, which ->
+                    p.edit().putInt("fx", which).apply(); toast(ScreenFx.NAMES[which] + " (shows when you go back)"); dlg.dismiss()
+                }
+                .setNegativeButton("Cancel", null).show()
+        }
+        pxBtn(general, "Shader strength (tap to change)") {
+            val bar = SeekBar(this).apply {
+                max = 100; progress = p.getInt("fx_level", 60)
+                progressTintList = ColorStateList.valueOf(0xFFFF7ED8.toInt()); thumbTintList = ColorStateList.valueOf(0xFFFF7ED8.toInt())
+            }
+            val wrap = FrameLayout(this).apply { setPadding(dp(24), dp(16), dp(24), 0); addView(bar) }
+            AlertDialog.Builder(this).setTitle("Shader strength").setView(wrap)
+                .setPositiveButton("Save") { _, _ -> p.edit().putInt("fx_level", bar.progress).apply(); toast("Saved \u2661") }
                 .setNegativeButton("Cancel", null).show()
         }
         pxBtn(general, "Text size (tap to change)") {
@@ -222,7 +238,7 @@ class SettingsActivity : AppCompatActivity() {
         val ai = card(col, "KuuAI.exe")
         ai.addView(TextView(this).apply {
             text = "Let Kuu really talk with you, with her own saved personality and memory. You bring your own API key. " +
-                "Your messages go to the AI company you pick (never to K-web). Her chat and memories stay on this phone."
+                "Works with Gemini, Grok, Groq, OpenRouter, OpenAI, Claude, DeepSeek, Mistral or your own computer. Free: Gemini, Groq and some OpenRouter models. Your messages go to the AI you pick (never to K-web). Her chat and memories stay on this phone."
             textSize = 13f; setTextColor(SOFT); setPadding(0, dp(4), 0, dp(6))
         })
         var aiBusy = false
@@ -242,7 +258,7 @@ class SettingsActivity : AppCompatActivity() {
                             .setPositiveButton("I understand") { _, _ ->
                                 p.edit().putBoolean("kuu_ai_ok", true).putBoolean("kuu_ai", true).apply()
                                 aiBusy = true; btn.isChecked = true; aiBusy = false
-                                if (SecureStore.get(this@SettingsActivity, "ai_key").isNullOrBlank()) askKey()
+                                if (KuuAi.getKey(this@SettingsActivity) == null) askKey()
                             }
                             .setNegativeButton("Not now", null).show()
                     } else {
@@ -251,27 +267,40 @@ class SettingsActivity : AppCompatActivity() {
                 }
             }
         })
-        var modelBtn: Button? = null
         var provBtn: Button? = null
-        fun provLabel() = "Provider: " + (if (KuuAi.provider(p) == "openai") "OpenAI-compatible" else "Anthropic (Claude)") + " (tap to switch)"
-        fun modelLabel() = "Model: " + KuuAi.model(p) + " (tap to change)"
+        var modelBtn: Button? = null
+        var baseBtn: Button? = null
+        fun provLabel() = "AI: " + KuuAi.prov(p).label + " (tap to change)"
+        fun modelLabel() = "Model: " + KuuAi.model(p).ifEmpty { "(not set)" } + " (tap to change)"
+        fun baseLabel() = "Address: " + KuuAi.base(p).ifEmpty { "(not set)" }
+        fun refreshAi() { provBtn?.text = provLabel(); modelBtn?.text = modelLabel(); baseBtn?.text = baseLabel() }
         provBtn = pxBtn(ai, provLabel()) {
-            p.edit().putString("ai_provider", if (KuuAi.provider(p) == "openai") "anthropic" else "openai").apply()
-            provBtn?.text = provLabel()
-            modelBtn?.text = modelLabel()
+            val names = KuuAi.PROVIDERS.map { it.label }.toTypedArray()
+            val curIdx = KuuAi.PROVIDERS.indexOfFirst { it.id == KuuAi.prov(p).id }.coerceAtLeast(0)
+            AlertDialog.Builder(this).setTitle("Which AI should Kuu use?")
+                .setSingleChoiceItems(names, curIdx) { dlg, which ->
+                    p.edit().putString("ai_provider", KuuAi.PROVIDERS[which].id).apply()
+                    refreshAi(); dlg.dismiss()
+                    if (KuuAi.getKey(this) == null) toast("Now set an API key for it \u2661")
+                }
+                .setNegativeButton("Cancel", null).show()
         }
         modelBtn = pxBtn(ai, modelLabel()) {
             askText("Model name", KuuAi.model(p), false, false) { v ->
-                p.edit().putString("ai_model_" + KuuAi.provider(p), v).apply()
-                modelBtn?.text = modelLabel()
+                p.edit().putString("ai_model_" + KuuAi.prov(p).id, v).apply(); refreshAi()
             }
+        }
+        baseBtn = pxBtn(ai, baseLabel()) {
+            askText("API address (OpenAI-style: ends with /v1)", KuuAi.base(p), false, false) { v ->
+                p.edit().putString("ai_base_" + KuuAi.prov(p).id, v).apply(); refreshAi()
+            }
+        }
+        pxBtn(ai, "Get a key for this AI (opens in K-web)") {
+            val u = KuuAi.prov(p).keyUrl
+            if (u.isEmpty()) toast("This one doesn't need a key page \u2661")
+            else startActivity(Intent(this, MainActivity::class.java).setAction(Intent.ACTION_VIEW).setData(Uri.parse(u)))
         }
         pxBtn(ai, "API key (tap to set or remove)") { askKey() }
-        pxBtn(ai, "API address (OpenAI-compatible only)") {
-            askText("API address", p.getString("ai_base", null) ?: KuuAi.DEFAULT_BASE, false, false) { v ->
-                p.edit().putString("ai_base", v).apply()
-            }
-        }
         pxBtn(ai, "Test Kuu's AI") {
             toast("Asking Kuu...")
             KuuAi.test(this) { ok, msg -> runOnUiThread { toast(if (ok) "Kuu says: $msg" else "Failed: $msg") } }

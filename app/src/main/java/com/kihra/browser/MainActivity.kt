@@ -106,7 +106,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pullFrame: PullFrame
     private lateinit var pullHint: TextView
     private lateinit var tint: View
-    private lateinit var scan: View
+    private lateinit var screenFx: ScreenFx
     private lateinit var sfx: Sfx
     private lateinit var kuu: Kuu
     private lateinit var desktopBg: ImageView
@@ -211,7 +211,7 @@ class MainActivity : AppCompatActivity() {
         pullFrame = findViewById(R.id.content)
         pullHint = findViewById(R.id.pullHint)
         tint = findViewById(R.id.tint)
-        scan = findViewById(R.id.scan)
+        screenFx = findViewById(R.id.screenFx)
         sfx = Sfx(this)
         desktopBg = findViewById(R.id.desktopBg)
         windowFrame = findViewById(R.id.windowFrame)
@@ -249,7 +249,6 @@ class MainActivity : AppCompatActivity() {
             { t -> select(t) }, { t -> requestClose(t) }, { priv -> newTab(priv) }
         )
         tabsPanel.start()
-        scan.background = scanDrawable()
         pullHint.background = pixelBox(0xF2FFFFFF.toInt(), 0xFF4B2BC4.toInt(), 2)
         pullHint.setTextColor(0xFF4B2BC4.toInt())
         pullFrame.canPull = { cur?.let { it.scrollY <= 0 && it.url.isNotEmpty() } == true && !fullscreen }
@@ -385,7 +384,7 @@ class MainActivity : AppCompatActivity() {
         sfx.enabled = p.getBoolean("sfx", false)
         kuu.setVisible(p.getBoolean("mascot", true))
         kuu.applyTheme(p.getInt("c_text", Cfg.D_TEXT), p.getInt("c_bar", Cfg.D_BAR), p.getInt("c_bg", Cfg.D_BG))
-        scan.visibility = if (p.getBoolean("scanlines", false)) View.VISIBLE else View.GONE
+        screenFx.set(p.getInt("fx", 0), p.getInt("fx_level", 60))
         applyTint()
         val sig = listOf("c_bar", "c_text", "c_accent", "c_bg").joinToString(",") { p.getInt(it, 0).toString() } +
             File(filesDir, "theme_bg").lastModified()
@@ -855,6 +854,7 @@ class MainActivity : AppCompatActivity() {
         m.menu.add(0, 15, 0, "Make K-web default browser")
         m.menu.add(0, 16, 0, "Save page as PDF")
         m.menu.add(0, 17, 0, "Text size: " + (Cfg.ZOOMS[p.getInt("zoom", 1).coerceIn(0, Cfg.ZOOMS.size - 1)] * 100).toInt() + "%")
+        m.menu.add(0, 19, 0, "Screen shader: " + ScreenFx.NAMES[p.getInt("fx", 0).coerceIn(0, ScreenFx.NAMES.size - 1)])
         m.menu.add(0, 18, 0, if (t?.pinned == true) "Unpin this tab" else "Pin this tab")
         m.menu.add(0, 9, 0, "Settings")
         m.setOnMenuItemClickListener {
@@ -876,6 +876,7 @@ class MainActivity : AppCompatActivity() {
                 15 -> askDefaultBrowser()
                 16 -> savePdf()
                 17 -> cycleZoom()
+                19 -> cycleFx()
                 18 -> cur?.let { c -> c.pinned = !c.pinned; refreshTaskbar(true); tabsPanel.refresh() }
             }
             true
@@ -1060,11 +1061,11 @@ class MainActivity : AppCompatActivity() {
         tint.visibility = if (mode == 0) View.GONE else View.VISIBLE
     }
 
-    private fun scanDrawable(): BitmapDrawable {
-        val unit = px(3).coerceAtLeast(3)
-        val bmp = Bitmap.createBitmap(1, unit * 2, Bitmap.Config.ARGB_8888)
-        for (y in 0 until unit) bmp.setPixel(0, y, 0x22000000)
-        return BitmapDrawable(resources, bmp).apply { setTileModeXY(Shader.TileMode.REPEAT, Shader.TileMode.REPEAT) }
+    private fun cycleFx() {
+        val n = (p.getInt("fx", 0) + 1) % ScreenFx.NAMES.size
+        p.edit().putInt("fx", n).apply()
+        screenFx.set(n, p.getInt("fx_level", 60))
+        toast("Screen: " + ScreenFx.NAMES[n])
     }
 
     private fun setupSwipe() {

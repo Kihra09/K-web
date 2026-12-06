@@ -1,5 +1,9 @@
 # K-web changelog (Tempo)
 
+## update16 - v1.15.0
+- Vex: 14 screen shaders over the whole app (CRT Classic, CRT Curved Glass, Trinitron, Old TV Static, VHS Tape, Game Boy, Amber Terminal, Green Phosphor, Sepia Film, Neon Vaporwave, Dream Bloom, LCD Pixel Grid, Blueprint, Arcade Cabinet) with a strength slider; quick switch in the menu
+- Vex: Kuu AI works with any provider: Gemini, Groq, OpenRouter, Grok, OpenAI, Claude, Mistral, DeepSeek, your own computer, or any OpenAI-style address. Each provider keeps its own key; free options listed
+
 ## update15 - v1.14.0
 - Glitch: FIXED downloads turning into .bin. Real file name from the server/URL, MIME type now matches the extension (this is what made Android add .bin), and finished files are checked inside (an APK is recognised as an APK even with no name)
 - Vex: Kuu now really talks (KuuAI.exe): own API key (stored encrypted), saved personality you can edit, saved chat, memories she keeps about you, works offline in simple mode
