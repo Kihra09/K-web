@@ -84,7 +84,7 @@ class ExtensionsActivity : AppCompatActivity() {
         root.addView(lv, LinearLayout.LayoutParams(MATCH, MATCH))
         setContentView(root)
         refresh()
-        intent.getStringExtra("xpi")?.let { installFromUri(Uri.parse(it)) }
+        if (b == null) intent.getStringExtra("xpi")?.let { installFromUri(Uri.parse(it)) }
     }
 
     private fun btn(label: String, fill: Int, onClick: () -> Unit): TextView = TextView(this).apply {

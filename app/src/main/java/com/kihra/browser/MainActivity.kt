@@ -860,7 +860,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showTabs() { sfx.blip(); tabsPanel.open() }
 
-    private fun showMenu(anchor: View) {
+    private fun showMenu(anchor: View, more: Boolean = false) {
         val t = cur
         val m = PopupMenu(this, anchor)
         m.menu.add(0, 1, 0, "New tab")
@@ -887,8 +887,13 @@ class MainActivity : AppCompatActivity() {
         m.menu.add(0, 22, 0, "Extensions")
         m.menu.add(0, 9, 0, "Settings")
         m.menu.add(0, 20, 0, "Exit K-web")
+        // everyday items on the first page, the rest under "More"
+        val mainIds = setOf(1, 2, 3, 4, 5, 6, 8, 9, 10, 21, 22, 23)
+        for (id in 1..23) if (m.menu.findItem(id) != null && (id in mainIds) == more) m.menu.removeItem(id)
+        if (!more) m.menu.add(0, 30, 0, "More \u2026")
         m.setOnMenuItemClickListener {
             when (it.itemId) {
+                30 -> handler.post { showMenu(anchor, true) }
                 1 -> newHomeTab()
                 2 -> newTab(true)
                 3 -> toggleBookmark()
@@ -1264,7 +1269,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshTaskbar(force: Boolean) {
         val sig = tabs.joinToString("|") {
-            (if (stream()) "S" else itabName(t).take(14)) + (if (it === cur) "*" else "") + (if (it.pinned) "p" else "") + (if (it.private) "x" else "") + (if (it.media != null) "m" else "")
+            (if (stream()) "S" else it.label().take(14)) + (if (it === cur) "*" else "") + (if (it.pinned) "p" else "") + (if (it.private) "x" else "") + (if (it.media != null) "m" else "")
         } + LocalPlayer.sig() + (if (stream()) "S" else "")
         if (!force && sig == tbSig) return
         tbSig = sig

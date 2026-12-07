@@ -1,5 +1,12 @@
 # K-web changelog (Tempo)
 
+## update20 - v1.19.0
+- Normal user + UI/UX designer: the menu was 24 items long. Now the first page has the everyday ones (new tab, bookmarks, history, downloads, find, share, stream mode, extensions, settings) and "More ..." opens the rest (desktop site, text size, shader, PDF, pin tab, exit...)
+- Bug spotter: an extension file opened from Downloads no longer asks to install again when the phone is rotated; Player.exe no longer replays the first file of a queue after its screen is recreated
+- Web expert / Declutterer: nothing else removed this round
+- Glitch: fixed the build error from update19 (a mistyped name in the taskbar code). Updates 18 and 19 are fully included
+- Tempo: version 1.19.0
+
 ## update19 - v1.18.0
 - Glitch: fixed the update18 build failure: MediaSession is its own class in this GeckoView (not inside GeckoSession). Everything from update18 is included
 - Vex + Firefox expert: EXTENSIONS. Menu > Extensions (or Settings > General.exe): add Firefox extensions from an addons.mozilla.org link, a .xpi link, or a .xpi file (opening a downloaded .xpi offers to add it). Turn on/off, allow in private tabs, open an extension's settings page, remove. Toolbar popups are not supported yet

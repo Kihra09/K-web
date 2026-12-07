@@ -65,7 +65,7 @@ class PlayerActivity : AppCompatActivity() {
         super.onCreate(b)
         title = "Player.exe \u2661"
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        handle(intent)
+        if (b == null) handle(intent)
         if (!LocalPlayer.active()) { finish(); return }
         build()
     }
