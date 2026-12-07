@@ -1,5 +1,15 @@
 # K-web changelog (Tempo)
 
+## update22 - v1.21.0
+- Kuu keeper: fixed Kuu's AI timeouts: longer wait (2 minutes), one automatic retry when the network drops, and Gemini thinks less so it answers faster
+- Kuu keeper: the "AI problem" text is gone from the chat. A small red warning sign appears in Kuu's title bar instead; tap it to read the error, open AI.exe or hide it
+- Web expert: only FREE options are listed now. Removed OpenAI, Anthropic, xAI and DeepSeek (paid). Gemini shows only Flash and Flash-Lite (the free models; Pro is paid), OpenRouter shows only models marked free, Groq and Mistral use their free plans. Each AI says what is free and which models it has
+- Web expert: model names are checked against the AI itself: Test asks the provider for its list and switches away from a model that no longer exists (gemini-2.0-flash is gone, for example)
+- Vex + Firefox expert: OFFLINE KUU. Settings > AI.exe > "Offline on this phone": download a small open model (Qwen3 0.6B, about 0.6 GB, or Gemma 4 E2B, about 2.6 GB) and Kuu chats with no internet and no key, fully private. It resumes if the download stops, and frees the memory after 5 quiet minutes
+- Declutterer: removed the Anthropic code path; one list of free AIs
+- Bug spotter: fixed the update19 build error (mistyped name); updates 18 to 21 are included
+- Tempo: version 1.21.0
+
 ## update21 - v1.20.0
 - Declutterer (permanent job): Settings cards are collapsible and start closed (only General.exe is open). Privacy switches now live together in Privacy.exe (https upgrade, https-only, tracking-link cleaner, pop-ups, stream mode); shader settings moved to Themes.exe. The duplicate "default browser" menu item is gone (it is in Settings)
 - Web expert + Firefox expert: http sites open as https automatically (falls back to the warning if https does not work); tracking bits (utm_, fbclid, gclid...) are removed from links; desktop site is remembered per website; menu > More > "Clear this site's data" wipes cookies and storage for the current site

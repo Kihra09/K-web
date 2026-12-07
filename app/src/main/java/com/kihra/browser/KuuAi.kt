@@ -16,20 +16,24 @@ import java.util.Locale
  * a few notes about you (all stored on the phone), and talks to the AI provider you choose with YOUR key.
  */
 object KuuAi {
-    class Prov(val id: String, val label: String, val type: String, val base: String, val model: String, val keyUrl: String, val needsKey: Boolean = true)
+    class Prov(val id: String, val label: String, val type: String, val base: String, val model: String, val keyUrl: String, val needsKey: Boolean = true, val note: String = "")
 
-    /** Any chat AI works. "openai" type = the common OpenAI-style API that Gemini, Grok, Groq, OpenRouter, Mistral, DeepSeek and local servers all speak. */
+    /** FREE options only. "openai" type = the common OpenAI-style API that Gemini, Groq, OpenRouter, Mistral and local servers speak. */
     val PROVIDERS = listOf(
-        Prov("gemini", "Google Gemini (has a free tier)", "openai", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-2.5-flash", "https://aistudio.google.com/apikey"),
-        Prov("groq", "Groq (free tier, very fast)", "openai", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile", "https://console.groq.com/keys"),
-        Prov("openrouter", "OpenRouter (many models, some free)", "openai", "https://openrouter.ai/api/v1", "meta-llama/llama-3.3-70b-instruct:free", "https://openrouter.ai/keys"),
-        Prov("xai", "xAI (Grok)", "openai", "https://api.x.ai/v1", "grok-3-mini", "https://console.x.ai"),
-        Prov("openai", "OpenAI (ChatGPT)", "openai", "https://api.openai.com/v1", "gpt-4o-mini", "https://platform.openai.com/api-keys"),
-        Prov("anthropic", "Anthropic (Claude)", "anthropic", "https://api.anthropic.com", "claude-haiku-5-5", "https://console.anthropic.com/settings/keys"),
-        Prov("mistral", "Mistral", "openai", "https://api.mistral.ai/v1", "mistral-small-latest", "https://console.mistral.ai/api-keys"),
-        Prov("deepseek", "DeepSeek", "openai", "https://api.deepseek.com/v1", "deepseek-chat", "https://platform.deepseek.com/api_keys"),
-        Prov("local", "My own computer (Ollama / LM Studio)", "openai", "http://192.168.1.2:11434/v1", "llama3.2", "", false),
-        Prov("custom", "Custom (any OpenAI-style address)", "openai", "", "", "", true)
+        Prov("gemini", "Google Gemini", "openai", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-2.5-flash", "https://aistudio.google.com/apikey",
+            note = "Free tier with limits. Free models: the Flash and Flash-Lite ones. Pro models are paid, so they are hidden."),
+        Prov("groq", "Groq", "openai", "https://api.groq.com/openai/v1", "openai/gpt-oss-20b", "https://console.groq.com/keys",
+            note = "Free plan with rate limits, very fast. Models: GPT-OSS, Llama and others."),
+        Prov("openrouter", "OpenRouter", "openai", "https://openrouter.ai/api/v1", "", "https://openrouter.ai/keys",
+            note = "Only models marked free are listed (the list loads from OpenRouter itself)."),
+        Prov("mistral", "Mistral", "openai", "https://api.mistral.ai/v1", "mistral-small-latest", "https://console.mistral.ai/api-keys",
+            note = "Free Experiment plan with limits (Mistral may use chats to improve its models)."),
+        Prov("offline", "Offline on this phone", "offline", "", "qwen3-0.6b", "", false,
+            note = "Runs on your phone, nothing leaves it, no key and no limits. One-time download."),
+        Prov("local", "My own computer (Ollama / LM Studio)", "openai", "http://192.168.1.2:11434/v1", "llama3.2", "", false,
+            note = "Free if you run Ollama or LM Studio on your PC."),
+        Prov("custom", "Custom (any OpenAI-style address)", "openai", "", "", "", true,
+            note = "Your own address. Check that provider's pricing yourself.")
     )
 
     @Volatile var lastError = ""
@@ -93,12 +97,14 @@ object KuuAi {
 
     fun enabled(ctx: Context): Boolean = Cfg.prefs(ctx).getBoolean("kuu_ai", false) && getKey(ctx) != null
 
-    private fun callModel(p: SharedPreferences, key: String, system: String, msgs: List<Pair<String, String>>): String =
-        if (prov(p).type == "anthropic") anthropic(p, key, system, msgs) else openai(p, key, system, msgs)
+    private fun callModel(ctx: Context, p: SharedPreferences, key: String, system: String, msgs: List<Pair<String, String>>): String =
+        if (prov(p).type == "offline") KuuLocal.chat(ctx, p.getString("ai_model_offline", null) ?: prov(p).model, system, msgs)
+        else openai(p, key, system, msgs)
 
     fun ask(ctx: Context, text: String, st: KuuStats, level: Int, done: (Reply?) -> Unit) {
         Thread {
             val r = try { chatOnce(ctx, text, st, level) } catch (e: Exception) { lastError = e.message ?: e.javaClass.simpleName; null }
+            if (r != null) lastError = ""
             done(r)
         }.start()
     }
@@ -109,8 +115,10 @@ object KuuAi {
                 val key = getKey(ctx)
                 if (key.isNullOrBlank()) { done(false, "No API key saved for " + prov(Cfg.prefs(ctx)).label); return@Thread }
                 val p = Cfg.prefs(ctx)
-                val raw = callModel(p, key, "You are Kuu, a cute bunny.", listOf(Pair("user", "say hi in five words")))
-                done(true, raw.replace(Regex("\\[\\[[^\\]]*\\]\\]"), "").trim().take(90))
+                val note = verifyModel(ctx, prov(p), key)
+                val raw = callModel(ctx, p, key, "You are Kuu, a cute bunny.", listOf(Pair("user", "say hi in five words")))
+                lastError = ""
+                done(true, (if (note != null) "$note " else "") + raw.replace(Regex("\\[\\[[^\\]]*\\]\\]"), "").trim().take(90))
             } catch (e: Exception) { done(false, e.message ?: "failed") }
         }.start()
     }
@@ -122,7 +130,7 @@ object KuuAi {
         val hist = KuuMemory.history(ctx).takeLast(24).toMutableList()
         hist.add(Pair("user", text))
         val msgs = normalize(hist)
-        val raw = callModel(p, key, system, msgs)
+        val raw = callModel(ctx, p, key, system, msgs)
         val reply = parse(ctx, raw)
         if (reply.text.isBlank()) { lastError = "empty answer"; return null }
         KuuMemory.addTurn(ctx, text, reply.text)
@@ -156,24 +164,6 @@ object KuuAi {
         return out
     }
 
-    private fun anthropic(p: SharedPreferences, key: String, system: String, msgs: List<Pair<String, String>>): String {
-        val arr = JSONArray()
-        for ((r, c) in msgs) arr.put(JSONObject().put("role", r).put("content", c))
-        val body = JSONObject().put("model", model(p)).put("max_tokens", 260).put("system", system).put("messages", arr).toString()
-        val res = post(
-            base(p).trimEnd('/') + "/v1/messages",
-            mapOf("x-api-key" to key, "anthropic-version" to "2023-06-01", "content-type" to "application/json"),
-            body
-        )
-        val content = JSONObject(res).getJSONArray("content")
-        val sb = StringBuilder()
-        for (i in 0 until content.length()) {
-            val o = content.getJSONObject(i)
-            if (o.optString("type") == "text") sb.append(o.optString("text"))
-        }
-        return sb.toString()
-    }
-
     private fun openai(p: SharedPreferences, key: String, system: String, msgs: List<Pair<String, String>>): String {
         val root = base(p).trimEnd('/')
         if (root.isEmpty()) throw IOException("Set the API address first")
@@ -184,9 +174,17 @@ object KuuAi {
         val m = model(p)
         val body = JSONObject().put("model", m).put("messages", arr)
         // Gemini "thinking" models spend the token budget thinking and send an empty answer, so give room and turn thinking off on Flash.
-        body.put(if (pr.id == "openai") "max_completion_tokens" else "max_tokens", if (pr.id == "gemini") 2048 else 600)
-        if (pr.id == "gemini" && m.contains("2.5") && m.contains("flash")) body.put("reasoning_effort", "none")
-        val res = post("$root/chat/completions", mapOf("Authorization" to "Bearer $key", "content-type" to "application/json"), body.toString())
+        body.put("max_tokens", if (pr.id == "gemini") 2048 else 600)
+        // less thinking = faster answers, fewer timeouts (Gemini only)
+        if (pr.id == "gemini") {
+            if (m.contains("2.5") && m.contains("flash")) body.put("reasoning_effort", "none")
+            else if (m.contains("flash") || m.contains("lite")) body.put("reasoning_effort", "low")
+        }
+        val url = "$root/chat/completions"
+        val hdr = mapOf("Authorization" to "Bearer $key", "content-type" to "application/json")
+        val res = try { post(url, hdr, body.toString()) } catch (e: HttpFail) {
+            if (e.code == 400 && body.has("reasoning_effort")) { body.remove("reasoning_effort"); post(url, hdr, body.toString()) } else throw e
+        }
         val choice = JSONObject(res).getJSONArray("choices").getJSONObject(0)
         val msg = choice.optJSONObject("message")
         val text = if (msg == null || msg.isNull("content")) "" else msg.optString("content")
@@ -197,7 +195,7 @@ object KuuAi {
     private fun get(url: String, headers: Map<String, String>): String {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 15000
-        c.readTimeout = 30000
+        c.readTimeout = 60000
         for ((k, v) in headers) c.setRequestProperty(k, v)
         val code = c.responseCode
         val txt = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
@@ -205,17 +203,13 @@ object KuuAi {
         return txt
     }
 
-    private val SKIP = Regex("embed|whisper|tts|dall-e|moderation|image|audio|realtime|transcribe|rerank|guard|aqa|imagen|veo|robotics|computer-use|live")
+    private val SKIP = Regex("embed|whisper|tts|dall-e|moderation|image|audio|realtime|transcribe|rerank|guard|aqa|imagen|veo|robotics|computer|translate|lyria|live|ocr|orpheus|compound")
 
+    /** Known free models, checked against the providers' pricing pages. The real list is always loaded from the provider itself. */
     private val MODELS = mapOf(
-        "gemini" to listOf("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro", "gemini-2.0-flash"),
-        "groq" to listOf("llama-3.3-70b-versatile", "llama-3.1-8b-instant", "openai/gpt-oss-20b", "openai/gpt-oss-120b"),
-        "openrouter" to listOf("meta-llama/llama-3.3-70b-instruct:free", "openrouter/auto"),
-        "xai" to listOf("grok-3-mini", "grok-3", "grok-4"),
-        "openai" to listOf("gpt-4o-mini", "gpt-4.1-mini", "gpt-4.1", "gpt-4o"),
-        "anthropic" to listOf("claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"),
-        "mistral" to listOf("mistral-small-latest", "mistral-medium-latest", "mistral-large-latest"),
-        "deepseek" to listOf("deepseek-chat", "deepseek-reasoner"),
+        "gemini" to listOf("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash"),
+        "groq" to listOf("openai/gpt-oss-20b", "openai/gpt-oss-120b", "llama-3.3-70b-versatile", "llama-3.1-8b-instant"),
+        "mistral" to listOf("mistral-small-latest", "mistral-medium-latest"),
         "local" to listOf("llama3.2", "qwen2.5", "mistral")
     )
 
@@ -227,43 +221,78 @@ object KuuAi {
     fun baseFor(p: SharedPreferences, pr: Prov): String =
         p.getString("ai_base_" + pr.id, null)?.takeIf { it.isNotBlank() } ?: pr.base
 
-    /** Asks the provider which models it offers (GET /models) so nobody has to type a model name. */
+    /** Asks the provider which models it offers (GET /models) and keeps only the FREE ones. Throws IOException on failure. */
+    fun listModels(pr: Prov, base: String, key: String): List<String> {
+        val root = base.trimEnd('/')
+        if (root.isEmpty()) throw IOException("Set the API address first")
+        val txt = get("$root/models", if (key.isBlank() || key == "none") emptyMap() else mapOf("Authorization" to "Bearer $key"))
+        val j = JSONObject(txt)
+        val arr = j.optJSONArray("data") ?: j.optJSONArray("models") ?: throw IOException("no model list in the answer")
+        val out = sortedSetOf<String>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i)
+            val raw = if (o != null) o.optString("id", o.optString("name", "")) else arr.optString(i)
+            val id = raw.removePrefix("models/")
+            if (id.isBlank() || SKIP.containsMatchIn(id.lowercase())) continue
+            val free = when (pr.id) {
+                "openrouter" -> {
+                    val pz = o?.optJSONObject("pricing")
+                    pz != null && pz.optString("prompt", "1").toDoubleOrNull() == 0.0 && pz.optString("completion", "1").toDoubleOrNull() == 0.0
+                }
+                "gemini" -> id.contains("flash") || id.contains("gemma") || id == "gemini-2.5-pro"
+                else -> true
+            }
+            if (free) out.add(id)
+        }
+        if (out.isEmpty()) throw IOException("no free models in the list")
+        return out.toList().take(80)
+    }
+
     fun fetchModels(p: SharedPreferences, pr: Prov, base: String, key: String, done: (List<String>?, String) -> Unit) {
         Thread {
             try {
-                val root = base.trimEnd('/')
-                if (root.isEmpty()) throw IOException("Set the API address first")
-                val txt = if (pr.type == "anthropic")
-                    get("$root/v1/models?limit=100", mapOf("x-api-key" to key, "anthropic-version" to "2023-06-01"))
-                else get("$root/models", if (key.isBlank() || key == "none") emptyMap() else mapOf("Authorization" to "Bearer $key"))
-                val j = JSONObject(txt)
-                val arr = j.optJSONArray("data") ?: j.optJSONArray("models") ?: throw IOException("no model list in the answer")
-                val out = sortedSetOf<String>()
-                for (i in 0 until arr.length()) {
-                    val o = arr.optJSONObject(i)
-                    val raw = if (o != null) o.optString("id", o.optString("name", "")) else arr.optString(i)
-                    val id = raw.removePrefix("models/")
-                    if (id.isNotBlank() && !SKIP.containsMatchIn(id.lowercase())) out.add(id)
-                }
-                if (out.isEmpty()) throw IOException("the list was empty")
-                val list = out.toList().take(80)
+                val list = listModels(pr, base, key)
                 p.edit().putString("ai_models_" + pr.id, list.joinToString("\n")).apply()
                 done(list, "")
             } catch (e: Exception) { done(null, e.message ?: "failed") }
         }.start()
     }
 
+    /** Checks the saved model against what the provider really offers; if it is gone, switches to a free one that works. */
+    fun verifyModel(ctx: Context, pr: Prov, key: String): String? {
+        if (pr.type == "offline" || pr.id == "local" || pr.id == "custom") return null
+        val p = Cfg.prefs(ctx)
+        val list = try { listModels(pr, baseFor(p, pr), key) } catch (e: Exception) { return null }
+        p.edit().putString("ai_models_" + pr.id, list.joinToString("\n")).apply()
+        val cur = modelFor(p, pr)
+        if (cur in list) return null
+        val pick = defaultModels(pr).firstOrNull { it in list } ?: list.first()
+        p.edit().putString("ai_model_" + pr.id, pick).apply()
+        return "\"$cur\" is not offered (for free) anymore, switched to \"$pick\"."
+    }
+
+    private class HttpFail(val code: Int, msg: String) : IOException(msg)
+
+    /** One automatic retry when the network drops or the AI is slow; real errors (wrong key...) are not retried. */
     private fun post(url: String, headers: Map<String, String>, body: String): String {
+        var last: IOException? = null
+        for (i in 0..1) {
+            try { return postOnce(url, headers, body) } catch (e: HttpFail) { throw e } catch (e: IOException) { last = e }
+        }
+        throw IOException("no answer in time (" + (last?.message ?: "timeout") + "). check your internet or pick a lighter model")
+    }
+
+    private fun postOnce(url: String, headers: Map<String, String>, body: String): String {
         val c = URL(url).openConnection() as HttpURLConnection
         c.requestMethod = "POST"
-        c.connectTimeout = 15000
-        c.readTimeout = 45000
+        c.connectTimeout = 20000
+        c.readTimeout = 120000
         c.doOutput = true
         for ((k, v) in headers) c.setRequestProperty(k, v)
         c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
         val code = c.responseCode
         val txt = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
-        if (code !in 200..299) throw IOException(hint(code) + " | " + txt.take(100))
+        if (code !in 200..299) throw HttpFail(code, hint(code) + " | " + txt.take(100))
         return txt
     }
 

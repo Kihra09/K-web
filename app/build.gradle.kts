@@ -17,8 +17,8 @@ android {
         applicationId = "com.kweb.browser"
         minSdk = 29
         targetSdk = 34
-        versionCode = 21
-        versionName = "1.20.0"
+        versionCode = 22
+        versionName = "1.21.0"
         ndk { abiFilters += "arm64-v8a" }
     }
 
@@ -57,6 +57,7 @@ kotlin {
 dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.core:core-ktx:1.13.1")
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.18.0")
     implementation("org.mozilla.geckoview:geckoview-arm64-v8a:$geckoVersion")
 }
 

@@ -46,6 +46,7 @@ class Kuu(
     private val title: LinearLayout = host.findViewById(R.id.kuuTitle)
     private val titleText: TextView = host.findViewById(R.id.kuuTitleText)
     private val chatBtn: TextView = host.findViewById(R.id.kuuChatBtn)
+    private val warnBtn: TextView = host.findViewById(R.id.kuuWarnBtn)
     private val minBtn: TextView = host.findViewById(R.id.kuuMinBtn)
     private val body: LinearLayout = host.findViewById(R.id.kuuBody)
     private val say: TextView = host.findViewById(R.id.kuuSay)
@@ -74,6 +75,7 @@ class Kuu(
         title.setOnTouchListener(dragger(null))
         img.setOnTouchListener(dragger { pet() })
         chatBtn.setOnClickListener { toggleChat() }
+        warnBtn.setOnClickListener { showWarn() }
         minBtn.setOnClickListener {
             mini = !mini
             p.edit().putBoolean("kuu_mini", mini).apply()
@@ -141,9 +143,23 @@ class Kuu(
         }
     }
 
+    /** The AI error lives here (a small warning sign in the title bar) so it never clutters the chat. */
+    private fun refreshWarn() {
+        warnBtn.visibility = if (KuuAi.lastError.isNotEmpty() && !mini) View.VISIBLE else View.GONE
+    }
+
+    private fun showWarn() {
+        android.app.AlertDialog.Builder(act).setTitle("Kuu's AI had a problem")
+            .setMessage(KuuAi.lastError + "\n\nUntil this works she uses her simple built-in brain.")
+            .setPositiveButton("Open AI.exe") { _, _ -> act.startActivity(android.content.Intent(act, AiActivity::class.java)) }
+            .setNegativeButton("Hide") { _, _ -> KuuAi.lastError = ""; refreshWarn() }
+            .show()
+    }
+
     private fun applyMini() {
         titleText.text = if (mini) "\u2661" else "\u2661 Kuu.exe"
         chatBtn.visibility = if (mini) View.GONE else View.VISIBLE
+        refreshWarn()
         minBtn.text = if (mini) "\u25A2" else "_"
         sayBox.visibility = if (mini) View.GONE else View.VISIBLE
         lvl.visibility = if (mini) View.GONE else View.VISIBLE
@@ -321,10 +337,12 @@ class Kuu(
                         say(r.mood, r.text)
                         if (r.mood == Mood.BLUSH) heart()
                         r.action?.let { doAction(it) }
+                        refreshWarn()
                     } else {
                         val f = KuuBrain.reply(text, stats(), level, hour)
-                        say(f.mood, f.text + " (AI problem: " + KuuAi.lastError.take(70) + ". check Settings > AI.exe)")
+                        say(f.mood, f.text)
                         f.action?.let { doAction(it) }
+                        refreshWarn()
                     }
                 }
             }

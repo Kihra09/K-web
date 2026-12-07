@@ -6,6 +6,8 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.InputType
 import android.view.View
 import android.view.ViewGroup
@@ -90,6 +92,7 @@ class AiActivity : AppCompatActivity() {
         })
         val model = KuuAi.modelFor(p, pr)
         val status = when {
+            pr.id == "offline" -> offlineStatus()
             !pr.needsKey -> "no key needed  \u00B7  model: $model"
             hasKey(pr) -> "key saved \u2661  \u00B7  model: $model"
             else -> "no key yet  \u00B7  tap to add one"
@@ -100,6 +103,7 @@ class AiActivity : AppCompatActivity() {
             setTextColor(SOFT)
             setPadding(0, dp(4), 0, 0)
         })
+        if (pr.note.isNotEmpty()) c.addView(TextView(this).apply { text = pr.note; textSize = 12f; setTextColor(SOFT); setPadding(0, dp(4), 0, 0) })
         c.setOnClickListener { openProvider(pr) }
         wrap.addView(c, LinearLayout.LayoutParams(MATCH, WRAP))
         return wrap
@@ -142,6 +146,7 @@ class AiActivity : AppCompatActivity() {
     }
 
     private fun openProvider(pr: KuuAi.Prov) {
+        if (pr.id == "offline") { openOffline(); return }
         val col = LinearLayout(this)
         col.orientation = LinearLayout.VERTICAL
         col.setPadding(dp(20), dp(8), dp(20), 0)
@@ -169,6 +174,7 @@ class AiActivity : AppCompatActivity() {
         }
 
         col.addView(status)
+        if (pr.note.isNotEmpty()) col.addView(label(pr.note))
         if (pr.needsKey) { col.addView(label("API key")); col.addView(key) }
         col.addView(modelBtn)
         if (showBase) { col.addView(label("Address (ends with /v1 for OpenAI-style)")); col.addView(base) }
@@ -218,7 +224,12 @@ class AiActivity : AppCompatActivity() {
             if (save()) {
                 status.text = "Asking " + pr.label.substringBefore(" (") + "..."
                 KuuAi.test(this) { ok, msg ->
-                    runOnUiThread { status.text = if (ok) "Works! Kuu says: $msg" else "Failed: $msg" }
+                    runOnUiThread {
+                        chosen = KuuAi.modelFor(p, pr)
+                        modelBtn.text = modelLabel(chosen)
+                        status.text = if (ok) "Works! Kuu says: $msg" else "Failed: $msg"
+                        adapter.notifyDataSetChanged()
+                    }
                 }
             }
         }
@@ -230,6 +241,17 @@ class AiActivity : AppCompatActivity() {
         baseNow: () -> String, keyNow: () -> String, onPick: (String) -> Unit
     ) {
         val names = (listOf(current) + KuuAi.cachedModels(p, pr) + KuuAi.defaultModels(pr)).filter { it.isNotBlank() }.distinct()
+        if (KuuAi.defaultModels(pr).isEmpty() && KuuAi.cachedModels(p, pr).isEmpty()) {
+            // nothing known yet (OpenRouter, Custom): ask the provider for its free models first
+            status.text = "Loading the model list..."
+            KuuAi.fetchModels(p, pr, baseNow(), keyNow()) { list, err ->
+                runOnUiThread {
+                    if (list != null) { status.text = "Loaded " + list.size + " models."; pickModel(pr, current, status, baseNow, keyNow, onPick) }
+                    else status.text = "Could not load the list: $err"
+                }
+            }
+            return
+        }
         val items = names + listOf("\u21BB Load the full list from the provider", "\u270E Type a name...")
         AlertDialog.Builder(this).setTitle("Choose a model")
             .setSingleChoiceItems(items.toTypedArray(), names.indexOf(current)) { d, which ->
@@ -249,6 +271,102 @@ class AiActivity : AppCompatActivity() {
                     }
                     else -> typeModel(current, onPick)
                 }
+            }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    private fun offlineStatus(): String {
+        val cur = KuuLocal.byId(p.getString("ai_model_offline", null))
+        val got = KuuLocal.MODELS.filter { KuuLocal.isDownloaded(this, it) }
+        return when {
+            KuuLocal.downloading != null -> "downloading..."
+            got.isEmpty() -> "not downloaded yet  \u00B7  tap to download (free)"
+            else -> "ready \u2661  \u00B7  " + (cur?.takeIf { it in got } ?: got[0]).label
+        }
+    }
+
+    private fun openOffline() {
+        val col = LinearLayout(this)
+        col.orientation = LinearLayout.VERTICAL
+        col.setPadding(dp(20), dp(8), dp(20), 0)
+        col.addView(label("Runs on this phone. Nothing you type leaves it, no key, no limits. It needs a one-time download, so use Wi-Fi."))
+        val using = p.getString("ai_model_offline", null) ?: KuuLocal.MODELS[0].id
+        for (m in KuuLocal.MODELS) {
+            val have = KuuLocal.isDownloaded(this, m)
+            val inUse = KuuAi.prov(p).id == "offline" && using == m.id
+            col.addView(link((if (inUse) "\u2605 " else "") + m.label + "\n" + m.note + "\n" + (if (have) "downloaded \u2661" else "not downloaded"),
+                if (have) CYAN else PINK) { modelActions(m) })
+        }
+        AlertDialog.Builder(this).setTitle("Offline Kuu")
+            .setView(ScrollView(this).apply { addView(col) })
+            .setNegativeButton("Close", null).show()
+    }
+
+    private fun modelActions(m: KuuLocal.Model) {
+        if (KuuLocal.downloading != null) { showProgress(); return }
+        if (KuuLocal.isDownloaded(this, m)) {
+            AlertDialog.Builder(this).setTitle(m.label)
+                .setItems(arrayOf("Use this one", "Delete it (free up space)")) { _, i ->
+                    if (i == 0) {
+                        p.edit().putString("ai_provider", "offline").putString("ai_model_offline", m.id).putBoolean("kuu_ai", true).apply()
+                        Pop.show(this, "Kuu runs offline now \u2661")
+                    } else {
+                        KuuLocal.delete(this, m)
+                        Pop.show(this, "Deleted")
+                    }
+                    adapter.notifyDataSetChanged()
+                }.setNegativeButton("Close", null).show()
+        } else {
+            AlertDialog.Builder(this).setTitle("Download " + m.label + "?")
+                .setMessage("It is " + m.note + ". Free, but big, so use Wi-Fi. You can leave this screen while it downloads.")
+                .setPositiveButton("Download") { _, _ -> startDownload(m) }
+                .setNegativeButton("Cancel", null).show()
+        }
+    }
+
+    private fun startDownload(m: KuuLocal.Model) {
+        KuuLocal.download(this, m) { ok, msg ->
+            adapter.notifyDataSetChanged()
+            when {
+                ok -> Pop.show(this, m.label + " is ready \u2661 open Offline and tap it to use it")
+                msg == "NEEDS_TOKEN" -> askToken(m)
+                msg == "cancelled" -> Pop.show(this, "Download stopped (it will continue from here next time)")
+                else -> Pop.show(this, "Download failed: $msg")
+            }
+        }
+        showProgress()
+    }
+
+    private fun showProgress() {
+        val dlg = AlertDialog.Builder(this).setTitle("Downloading").setMessage("starting...")
+            .setPositiveButton("Hide", null)
+            .setNegativeButton("Stop") { _, _ -> KuuLocal.cancel = true }
+            .create()
+        dlg.show()
+        val h = Handler(Looper.getMainLooper())
+        h.post(object : Runnable {
+            override fun run() {
+                if (!dlg.isShowing) return
+                if (KuuLocal.downloading == null) { dlg.dismiss(); return }
+                val d = KuuLocal.done / 1_000_000
+                val t = KuuLocal.total / 1_000_000
+                dlg.setMessage(KuuLocal.downloading + "\n" + d + " MB" + (if (t > 0) " of $t MB (" + (100 * d / t) + "%)" else ""))
+                h.postDelayed(this, 500)
+            }
+        })
+    }
+
+    private fun askToken(m: KuuLocal.Model) {
+        val e = field("Hugging Face access token", "", true)
+        val box = LinearLayout(this)
+        box.setPadding(dp(20), dp(8), dp(20), 0)
+        box.addView(e, LinearLayout.LayoutParams(MATCH, WRAP))
+        AlertDialog.Builder(this).setTitle("This model asks for a free login")
+            .setMessage("Make a free account at huggingface.co, accept the model's license on its page, then create a read-only access token (huggingface.co/settings/tokens) and paste it here.")
+            .setView(box)
+            .setPositiveButton("Save and download") { _, _ ->
+                val t = KuuAi.cleanKey(e.text.toString())
+                if (t.isNotEmpty()) { SecureStore.put(this, "hf_token", t); startDownload(m) }
             }
             .setNegativeButton("Cancel", null).show()
     }
