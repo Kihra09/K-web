@@ -1,5 +1,11 @@
 # K-web changelog (Tempo)
 
+## update21 - v1.20.0
+- Declutterer (permanent job): Settings cards are collapsible and start closed (only General.exe is open). Privacy switches now live together in Privacy.exe (https upgrade, https-only, tracking-link cleaner, pop-ups, stream mode); shader settings moved to Themes.exe. The duplicate "default browser" menu item is gone (it is in Settings)
+- Web expert + Firefox expert: http sites open as https automatically (falls back to the warning if https does not work); tracking bits (utm_, fbclid, gclid...) are removed from links; desktop site is remembered per website; menu > More > "Clear this site's data" wipes cookies and storage for the current site
+- Bug spotter: fixed the update19 build error (a mistyped name). Updates 18 to 20 are all included
+- Tempo: version 1.20.0
+
 ## update20 - v1.19.0
 - Normal user + UI/UX designer: the menu was 24 items long. Now the first page has the everyday ones (new tab, bookmarks, history, downloads, find, share, stream mode, extensions, settings) and "More ..." opens the rest (desktop site, text size, shader, PDF, pin tab, exit...)
 - Bug spotter: an extension file opened from Downloads no longer asks to install again when the phone is rotated; Player.exe no longer replays the first file of a queue after its screen is recreated

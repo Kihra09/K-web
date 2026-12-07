@@ -74,6 +74,7 @@ import org.mozilla.geckoview.GeckoSession.PermissionDelegate
 import org.mozilla.geckoview.GeckoSession.PromptDelegate
 import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.GeckoView
+import org.mozilla.geckoview.StorageController
 import org.mozilla.geckoview.WebResponse
 import java.io.File
 
@@ -146,6 +147,11 @@ class MainActivity : AppCompatActivity() {
     private var inPip = false
     private var suppressSug = false
     private val httpOk = mutableSetOf<String>()
+    private val upgradeAt = HashMap<String, Long>()
+    private val TRACKING = setOf(
+        "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "utm_id", "fbclid", "gclid", "dclid",
+        "msclkid", "mc_eid", "igshid", "yclid", "_hsenc", "_hsmi", "mkt_tok", "vero_id", "twclid", "ttclid"
+    )
     private var warnTab: Tab? = null
     private var warnUrl = ""
     private var tbSig = ""
@@ -522,15 +528,48 @@ class MainActivity : AppCompatActivity() {
         refreshUrlText()
     }
 
+    private fun stripTracking(u: String): String {
+        if (!u.startsWith("http") || !u.contains('?')) return u
+        return try {
+            val uri = Uri.parse(u)
+            val names = uri.queryParameterNames
+            if (names.none { it.lowercase() in TRACKING }) return u
+            val b = uri.buildUpon().clearQuery()
+            for (n in names) if (n.lowercase() !in TRACKING) for (v in uri.getQueryParameters(n)) b.appendQueryParameter(n, v)
+            b.build().toString()
+        } catch (e: Exception) { u }
+    }
+
+    private fun clearSite() {
+        val c = cur ?: return
+        val h = hostOf(c.url)
+        if (h.isEmpty()) { toast("Open a website first"); return }
+        rt.storageController.clearDataFromHost(h, StorageController.ClearFlags.ALL).accept({ _ ->
+            runOnUiThread { toast(if (stream()) "Cleared this site's data \u2661" else "Cleared cookies and data for $h \u2661"); c.session.reload() }
+            null
+        }, { _ -> null })
+    }
+
+    /** Desktop mode is remembered per website. */
     private fun toggleDesktop(t: Tab) {
-        t.desktop = !t.desktop
+        setDesktop(t, !t.desktop)
+        val h = hostOf(t.url)
+        if (h.isNotEmpty()) {
+            val set = (p.getStringSet("desktop_hosts", emptySet()) ?: emptySet()).toMutableSet()
+            if (t.desktop) set.add(h) else set.remove(h)
+            p.edit().putStringSet("desktop_hosts", set).apply()
+        }
+        t.session.reload()
+    }
+
+    private fun setDesktop(t: Tab, on: Boolean) {
+        t.desktop = on
         t.session.settings.setUserAgentMode(
             if (t.desktop) GeckoSessionSettings.USER_AGENT_MODE_DESKTOP else GeckoSessionSettings.USER_AGENT_MODE_MOBILE
         )
         t.session.settings.setViewportMode(
             if (t.desktop) GeckoSessionSettings.VIEWPORT_MODE_DESKTOP else GeckoSessionSettings.VIEWPORT_MODE_MOBILE
         )
-        t.session.reload()
     }
 
     private fun toggleBookmark() {
@@ -568,9 +607,30 @@ class MainActivity : AppCompatActivity() {
                 session: GeckoSession, request: GeckoSession.NavigationDelegate.LoadRequest
             ): GeckoResult<AllowOrDeny>? {
                 val u = request.uri
+                val h = hostOf(u)
+                val last = upgradeAt[h]
+                val now = SystemClock.uptimeMillis()
+                // http -> https first; if the same site is asked for as http again within 15 s, https did not work, so fall back
+                if (u.startsWith("http://") && p.getBoolean("https_upgrade", true) && h.isNotEmpty() && !isLocalHost(h) &&
+                    !httpOk.contains(h) && (last == null || now - last > 15000)) {
+                    upgradeAt[h] = now
+                    handler.post { t.session.loadUri("https://" + u.removePrefix("http://")) }
+                    return GeckoResult.fromValue(AllowOrDeny.DENY)
+                }
                 if (httpBlocked(u)) {
                     handler.post { showHttpWarning(t, u) }
                     return GeckoResult.fromValue(AllowOrDeny.DENY)
+                }
+                if (p.getBoolean("strip_params", true)) {
+                    val clean = stripTracking(u)
+                    if (clean != u) {
+                        handler.post { t.session.loadUri(clean) }
+                        return GeckoResult.fromValue(AllowOrDeny.DENY)
+                    }
+                }
+                if (u.startsWith("http")) {
+                    val want = (p.getStringSet("desktop_hosts", emptySet()) ?: emptySet()).contains(h)
+                    if (want != t.desktop) setDesktop(t, want)
                 }
                 return GeckoResult.fromValue(AllowOrDeny.ALLOW)
             }
@@ -877,11 +937,11 @@ class MainActivity : AppCompatActivity() {
         m.menu.add(0, 12, 0, "Paste & go")
         m.menu.add(0, 13, 0, "Reopen closed tab")
         m.menu.add(0, 14, 0, "Night tint: " + arrayOf("off", "warm", "dark")[p.getInt("tint", 0)])
-        m.menu.add(0, 15, 0, "Make K-web default browser")
         m.menu.add(0, 16, 0, "Save page as PDF")
         m.menu.add(0, 17, 0, "Text size: " + (Cfg.ZOOMS[p.getInt("zoom", 1).coerceIn(0, Cfg.ZOOMS.size - 1)] * 100).toInt() + "%")
         m.menu.add(0, 19, 0, "Screen shader: " + ScreenFx.NAMES[p.getInt("fx", 0).coerceIn(0, ScreenFx.NAMES.size - 1)])
         m.menu.add(0, 18, 0, if (t?.pinned == true) "Unpin this tab" else "Pin this tab")
+        m.menu.add(0, 31, 0, "Clear this site's data")
         if (LocalPlayer.active()) m.menu.add(0, 21, 0, "Player.exe: " + LocalPlayer.name)
         m.menu.add(0, 23, 0, "Stream mode: " + (if (stream()) "ON" else "off"))
         m.menu.add(0, 22, 0, "Extensions")
@@ -889,7 +949,7 @@ class MainActivity : AppCompatActivity() {
         m.menu.add(0, 20, 0, "Exit K-web")
         // everyday items on the first page, the rest under "More"
         val mainIds = setOf(1, 2, 3, 4, 5, 6, 8, 9, 10, 21, 22, 23)
-        for (id in 1..23) if (m.menu.findItem(id) != null && (id in mainIds) == more) m.menu.removeItem(id)
+        for (id in 1..31) if (m.menu.findItem(id) != null && (id in mainIds) == more) m.menu.removeItem(id)
         if (!more) m.menu.add(0, 30, 0, "More \u2026")
         m.setOnMenuItemClickListener {
             when (it.itemId) {
@@ -908,7 +968,6 @@ class MainActivity : AppCompatActivity() {
                 12 -> pasteAndGo()
                 13 -> closed.removeLastOrNull()?.let { u -> newTab(false, u) } ?: toast("No closed tabs")
                 14 -> cycleTint()
-                15 -> askDefaultBrowser()
                 16 -> savePdf()
                 17 -> cycleZoom()
                 19 -> cycleFx()
@@ -917,6 +976,7 @@ class MainActivity : AppCompatActivity() {
                 21 -> openPlayer()
                 22 -> startActivity(Intent(this, ExtensionsActivity::class.java))
                 23 -> toggleStream()
+                31 -> clearSite()
             }
             true
         }

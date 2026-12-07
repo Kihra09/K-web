@@ -108,15 +108,13 @@ class SettingsActivity : AppCompatActivity() {
         })
 
         // ---- General ----
-        val general = card(col, "General.exe")
+        val general = card(col, "General.exe", true)
         sw(general, "Address bar at bottom", "bar_bottom", false)
         sw(general, "Keep screen on", "keep_on", false)
         sw(general, "Show only the site name in the address bar", "host_only", false)
         sw(general, "8-bit tap sounds", "sfx", false)
         sw(general, "Show Kuu.exe (mascot window)", "mascot", true)
         sw(general, "Download over Wi-Fi only", "dl_wifi", false)
-        sw(general, "HTTPS-only mode (warn before opening http sites)", "https_only", true)
-        sw(general, "Block pop-ups", "popups", true)
         label(general, "Search engine")
         val names = Cfg.engines.keys.toList()
         val spinner = Spinner(this).apply {
@@ -146,24 +144,6 @@ class SettingsActivity : AppCompatActivity() {
                 }
                 .setNegativeButton("Cancel", null).show()
         }
-        pxBtn(general, "Screen shader (CRT, VHS, Game Boy...)") {
-            AlertDialog.Builder(this).setTitle("Pick a screen \u2661")
-                .setSingleChoiceItems(ScreenFx.NAMES.toTypedArray(), p.getInt("fx", 0).coerceIn(0, ScreenFx.NAMES.size - 1)) { dlg, which ->
-                    p.edit().putInt("fx", which).apply(); toast(ScreenFx.NAMES[which] + " (shows when you go back)"); dlg.dismiss()
-                }
-                .setNegativeButton("Cancel", null).show()
-        }
-        pxBtn(general, "Shader strength (tap to change)") {
-            val bar = SeekBar(this).apply {
-                max = 100; progress = p.getInt("fx_level", 60)
-                progressTintList = ColorStateList.valueOf(0xFFFF7ED8.toInt()); thumbTintList = ColorStateList.valueOf(0xFFFF7ED8.toInt())
-            }
-            val wrap = FrameLayout(this).apply { setPadding(dp(24), dp(16), dp(24), 0); addView(bar) }
-            AlertDialog.Builder(this).setTitle("Shader strength").setView(wrap)
-                .setPositiveButton("Save") { _, _ -> p.edit().putInt("fx_level", bar.progress).apply(); toast("Saved \u2661") }
-                .setNegativeButton("Cancel", null).show()
-        }
-        sw(general, "Stream mode (hide tab names, addresses and history)", "stream_mode", false)
         pxBtn(general, "Extensions (Extensions.exe)", CYAN) { startActivity(Intent(this, ExtensionsActivity::class.java)) }
         pxBtn(general, "Pull to refresh") {
             val opts = arrayOf("Off", "Top edge only (default)", "Anywhere on the page")
@@ -185,6 +165,11 @@ class SettingsActivity : AppCompatActivity() {
 
         // ---- Privacy ----
         val privacy = card(col, "Privacy.exe")
+        sw(privacy, "Upgrade http sites to https automatically", "https_upgrade", true)
+        sw(privacy, "HTTPS-only mode (warn before opening http sites)", "https_only", true)
+        sw(privacy, "Remove tracking bits from links (utm_, fbclid, gclid...)", "strip_params", true)
+        sw(privacy, "Block pop-ups", "popups", true)
+        sw(privacy, "Stream mode (hide tab names, addresses and history)", "stream_mode", false)
         sw(privacy, "Ad & tracker blocking", "adblock", true, "Restart the app to apply")
         sw(privacy, "Clear history when app closes", "clear_exit", false)
         privacy.addView(TextView(this).apply {
@@ -215,6 +200,23 @@ class SettingsActivity : AppCompatActivity() {
 
         // ---- Themes ----
         val themes = card(col, "Themes.exe")
+        pxBtn(themes, "Screen shader (CRT, VHS, Game Boy...)") {
+            AlertDialog.Builder(this).setTitle("Pick a screen \u2661")
+                .setSingleChoiceItems(ScreenFx.NAMES.toTypedArray(), p.getInt("fx", 0).coerceIn(0, ScreenFx.NAMES.size - 1)) { dlg, which ->
+                    p.edit().putInt("fx", which).apply(); toast(ScreenFx.NAMES[which] + " (shows when you go back)"); dlg.dismiss()
+                }
+                .setNegativeButton("Cancel", null).show()
+        }
+        pxBtn(themes, "Shader strength (tap to change)") {
+            val bar = SeekBar(this).apply {
+                max = 100; progress = p.getInt("fx_level", 60)
+                progressTintList = ColorStateList.valueOf(0xFFFF7ED8.toInt()); thumbTintList = ColorStateList.valueOf(0xFFFF7ED8.toInt())
+            }
+            val wrap = FrameLayout(this).apply { setPadding(dp(24), dp(16), dp(24), 0); addView(bar) }
+            AlertDialog.Builder(this).setTitle("Shader strength").setView(wrap)
+                .setPositiveButton("Save") { _, _ -> p.edit().putInt("fx_level", bar.progress).apply(); toast("Saved \u2661") }
+                .setNegativeButton("Cancel", null).show()
+        }
         label(themes, "One-tap looks")
         for (pr in presets) {
             pxBtn(themes, pr.name, pr.bar, pr.ink) {
@@ -345,7 +347,7 @@ class SettingsActivity : AppCompatActivity() {
 
     // ---------- cute building blocks ----------
 
-    private fun card(parent: LinearLayout, title: String): LinearLayout {
+    private fun card(parent: LinearLayout, title: String, open: Boolean = false): LinearLayout {
         val d = dp(5)
         val outer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -364,10 +366,17 @@ class SettingsActivity : AppCompatActivity() {
             text = "\u2605 $title"; textSize = 16f; setTextColor(Color.WHITE)
             layoutParams = LinearLayout.LayoutParams(0, WRAP, 1f)
         })
-        head.addView(TextView(this).apply { text = "_  \u25A2  \u2715"; textSize = 16f; setTextColor(Color.WHITE) })
+        val arrow = TextView(this).apply { text = if (open) "\u25BE" else "\u25B8"; textSize = 18f; setTextColor(Color.WHITE) }
+        head.addView(arrow)
         outer.addView(head)
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(8), dp(14), dp(14))
+        }
+        body.visibility = if (open) View.VISIBLE else View.GONE
+        head.setOnClickListener {
+            val show = body.visibility != View.VISIBLE
+            body.visibility = if (show) View.VISIBLE else View.GONE
+            arrow.text = if (show) "\u25BE" else "\u25B8"
         }
         outer.addView(body)
         parent.addView(outer)
