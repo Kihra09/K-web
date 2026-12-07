@@ -1,5 +1,14 @@
 # K-web changelog (Tempo)
 
+## update19 - v1.18.0
+- Glitch: fixed the update18 build failure: MediaSession is its own class in this GeckoView (not inside GeckoSession). Everything from update18 is included
+- Vex + Firefox expert: EXTENSIONS. Menu > Extensions (or Settings > General.exe): add Firefox extensions from an addons.mozilla.org link, a .xpi link, or a .xpi file (opening a downloaded .xpi offers to add it). Turn on/off, allow in private tabs, open an extension's settings page, remove. Toolbar popups are not supported yet
+- Need Streamer Gamer + Vex: STREAM MODE (menu or Settings): taskbar and Tabs.exe show "tab 1, tab 2", thumbnails and the address bar are hidden, no history suggestions or speed dial, download pop-ups hide file names, Kuu stops reading the page title
+- Need Streamer Gamer + Vex: PLAYER QUEUE: Player.exe has previous / next and a queue button (add many files, tap one to jump). It plays on to the next file by itself, and the phone notification gets a Next button
+- Kuu keeper: Kuu confirms stream mode
+- Bug finder: stale notification and surface cases checked; queue skips files it cannot play
+- Tempo: version 1.18.0
+
 ## update18 - v1.17.0
 - Vex: Player.exe is now like a tab: a taskbar chip and a card in Tabs.exe. It keeps playing when you minimize or switch tabs until you stop it (square button, the chip's X, or Stop in the phone notification, which also has play/pause and lock-screen controls)
 - Vex: web pages with audio/video keep playing in the background too, same notification, a note symbol on that tab

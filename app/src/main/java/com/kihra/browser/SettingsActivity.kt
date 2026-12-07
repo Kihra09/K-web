@@ -163,6 +163,8 @@ class SettingsActivity : AppCompatActivity() {
                 .setPositiveButton("Save") { _, _ -> p.edit().putInt("fx_level", bar.progress).apply(); toast("Saved \u2661") }
                 .setNegativeButton("Cancel", null).show()
         }
+        sw(general, "Stream mode (hide tab names, addresses and history)", "stream_mode", false)
+        pxBtn(general, "Extensions (Extensions.exe)", CYAN) { startActivity(Intent(this, ExtensionsActivity::class.java)) }
         pxBtn(general, "Pull to refresh") {
             val opts = arrayOf("Off", "Top edge only (default)", "Anywhere on the page")
             AlertDialog.Builder(this).setTitle("Pull to refresh \u2661")

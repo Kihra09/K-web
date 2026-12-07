@@ -32,6 +32,8 @@ RULES = [
      "DEXING/R8: a library uses bytecode D8 can't handle. Try newer AGP or disable minify."),
     (r"e: .*(MediaSession|mediaSession|setMediaSessionDelegate)",
      "MEDIA API: a GeckoSession.MediaSession name/signature differs. Fix the delegate in MainActivity.attachMedia from the log lines, or remove it (Player.exe does not need it)."),
+    (r"e: .*(WebExtension|webExtension|PromptDelegate|EnableSource|isBuiltIn|optionsPageUrl|allowedInPrivate)",
+     "EXTENSION API: a GeckoView WebExtension name/signature differs. Fix ExtensionsActivity.kt or ExtHost.kt from the log lines (install, list, enable, disable, uninstall, setAllowedInPrivateBrowsing, metaData fields)."),
     (r"keystore|Keystore was tampered|Failed to read key",
      "SIGNING: keystore problem. Check app/kihra.jks and passwords in app/build.gradle.kts."),
 ]

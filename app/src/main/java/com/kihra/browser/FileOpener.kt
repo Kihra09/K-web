@@ -16,6 +16,7 @@ object FileOpener {
         val type = FileNames.mimeFor(name, mime)
         when {
             ext == "apk" -> install(act, uri)
+            ext == "xpi" -> act.startActivity(Intent(act, ExtensionsActivity::class.java).putExtra("xpi", uri.toString()))
             ext == "zip" || ext == "xapk" -> act.startActivity(
                 Intent(act, ZipActivity::class.java).setData(uri).putExtra("name", name)
             )

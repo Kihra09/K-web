@@ -59,6 +59,7 @@
         <service android:name=".MediaService" android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
         <activity android:name=".AiActivity" android:theme="@style/AppTheme.Bar" />
+        <activity android:name=".ExtensionsActivity" android:theme="@style/AppTheme.Bar" />
         <activity android:name=".SitesActivity" android:theme="@style/AppTheme.Bar" />
         <receiver android:name=".SearchWidget" android:exported="true">
             <intent-filter>

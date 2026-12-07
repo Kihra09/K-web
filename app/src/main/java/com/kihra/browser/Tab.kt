@@ -1,6 +1,7 @@
 package com.kihra.browser
 
 import org.mozilla.geckoview.GeckoSession
+import org.mozilla.geckoview.MediaSession
 
 class Tab(val session: GeckoSession, val private: Boolean) {
     var url = ""
@@ -12,7 +13,7 @@ class Tab(val session: GeckoSession, val private: Boolean) {
     var desktop = false
     var scrollY = 0
     var lastScrollMs = 0L
-    var media: GeckoSession.MediaSession? = null
+    var media: MediaSession? = null
     var mediaPlaying = false
     var mediaTitle = ""
     val remote = object : MediaHub.Remote {

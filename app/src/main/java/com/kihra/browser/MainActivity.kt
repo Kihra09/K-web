@@ -68,6 +68,7 @@ import org.json.JSONArray
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
+import org.mozilla.geckoview.MediaSession
 import org.mozilla.geckoview.GeckoSession.ContentDelegate
 import org.mozilla.geckoview.GeckoSession.PermissionDelegate
 import org.mozilla.geckoview.GeckoSession.PromptDelegate
@@ -245,7 +246,7 @@ class MainActivity : AppCompatActivity() {
         winFull = p.getBoolean("win_full", false)
         gecko.setAutofillEnabled(true)
         blocked = p.getInt("blocked", 0)
-        kuu = Kuu(this, pullFrame, p, sfx, { KuuStats(tabs.size, blocked, if (p.getBoolean("kuu_see_page", false) && cur?.private != true) (cur?.title ?: "") else "") }, { a -> kuuAction(a) })
+        kuu = Kuu(this, pullFrame, p, sfx, { KuuStats(tabs.size, blocked, if (p.getBoolean("kuu_see_page", false) && cur?.private != true && !stream()) (cur?.title ?: "") else "") }, { a -> kuuAction(a) })
         kuu.start()
         pullFrame.exclude = findViewById(R.id.kuuWin)
         tabsPanel = TabsPanel(
@@ -253,7 +254,7 @@ class MainActivity : AppCompatActivity() {
             { intArrayOf(p.getInt("c_text", Cfg.D_TEXT), p.getInt("c_bar", Cfg.D_BAR), p.getInt("c_bg", Cfg.D_BG)) },
             { t, done -> captureThumb(t, done) },
             { t -> select(t) }, { t -> requestClose(t) }, { priv -> newTab(priv) },
-            { if (LocalPlayer.active()) "\u266A " + LocalPlayer.name else null }, { openPlayer() }, { LocalPlayer.stop() }
+            { if (LocalPlayer.active()) "\u266A " + LocalPlayer.name else null }, { openPlayer() }, { LocalPlayer.stop() }, { stream() }
         )
         LocalPlayer.onChange = { runOnUiThread { refreshTaskbar(true); tabsPanel.refresh() } }
         tabsPanel.start()
@@ -298,7 +299,7 @@ class MainActivity : AppCompatActivity() {
             urlClear.visibility = if (f) View.VISIBLE else View.GONE
             if (f) {
                 // normal-browser behaviour: nothing highlighted, cursor goes to the END so you can keep editing the address
-                val full = cur?.url ?: ""
+                val full = if (stream()) "" else (cur?.url ?: "")
                 if (urlField.text.toString() != full) {
                     suppressSug = true
                     urlField.setText(full)
@@ -385,9 +386,12 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        refreshUi()
+        refreshTaskbar(true)
         DownloadHub.listener = { ev, name ->
             runOnUiThread {
-                Pop.show(this, if (ev == "done") "Download finished \u2661 " + name else "Download failed: " + name)
+                val nm = if (stream()) "" else name
+                Pop.show(this, if (ev == "done") "Download finished \u2661 " + nm else "Download failed: " + nm)
                 if (ev == "done") kuu.say(Mood.PARTY, "got it~ your download is done!")
             }
         }
@@ -879,6 +883,8 @@ class MainActivity : AppCompatActivity() {
         m.menu.add(0, 19, 0, "Screen shader: " + ScreenFx.NAMES[p.getInt("fx", 0).coerceIn(0, ScreenFx.NAMES.size - 1)])
         m.menu.add(0, 18, 0, if (t?.pinned == true) "Unpin this tab" else "Pin this tab")
         if (LocalPlayer.active()) m.menu.add(0, 21, 0, "Player.exe: " + LocalPlayer.name)
+        m.menu.add(0, 23, 0, "Stream mode: " + (if (stream()) "ON" else "off"))
+        m.menu.add(0, 22, 0, "Extensions")
         m.menu.add(0, 9, 0, "Settings")
         m.menu.add(0, 20, 0, "Exit K-web")
         m.setOnMenuItemClickListener {
@@ -904,6 +910,8 @@ class MainActivity : AppCompatActivity() {
                 18 -> cur?.let { c -> c.pinned = !c.pinned; refreshTaskbar(true); tabsPanel.refresh() }
                 20 -> exitApp()
                 21 -> openPlayer()
+                22 -> startActivity(Intent(this, ExtensionsActivity::class.java))
+                23 -> toggleStream()
             }
             true
         }
@@ -938,7 +946,7 @@ class MainActivity : AppCompatActivity() {
             else -> "\u2661"
         }
         if (urlField.hasFocus()) return
-        val shown = if (p.getBoolean("host_only", false) && u.startsWith("http")) (Uri.parse(u).host ?: u).removePrefix("www.") else u
+        val shown = if (stream() && u.isNotEmpty()) "\u2605 hidden (stream mode)" else if (p.getBoolean("host_only", false) && u.startsWith("http")) (Uri.parse(u).host ?: u).removePrefix("www.") else u
         suppressSug = true
         urlField.setText(shown)
         suppressSug = false
@@ -950,7 +958,7 @@ class MainActivity : AppCompatActivity() {
         urlField.hint = if (t.private) "\u263E private tab - nothing is saved" else "Search or enter address"
         startPage.visibility = if (t.url.isEmpty()) View.VISIBLE else View.GONE
         startLabel.text = if (t.private) "Private tab \u263E" else "K-web \u2661"
-        startDial.visibility = if (t.private || isLand()) View.GONE else View.VISIBLE
+        startDial.visibility = if (t.private || isLand() || stream()) View.GONE else View.VISIBLE
         refreshUrlText()
         backBtn.alpha = if (t.canBack) 1f else 0.35f
         fwdBtn.alpha = if (t.canFwd) 1f else 0.35f
@@ -1256,8 +1264,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshTaskbar(force: Boolean) {
         val sig = tabs.joinToString("|") {
-            it.label().take(14) + (if (it === cur) "*" else "") + (if (it.pinned) "p" else "") + (if (it.private) "x" else "") + (if (it.media != null) "m" else "")
-        } + LocalPlayer.sig()
+            (if (stream()) "S" else itabName(t).take(14)) + (if (it === cur) "*" else "") + (if (it.pinned) "p" else "") + (if (it.private) "x" else "") + (if (it.media != null) "m" else "")
+        } + LocalPlayer.sig() + (if (stream()) "S" else "")
         if (!force && sig == tbSig) return
         tbSig = sig
         val ink = p.getInt("c_text", Cfg.D_TEXT)
@@ -1274,7 +1282,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             cell.addView(TextView(this).apply {
-                text = (if (t.media != null) "\u266A " else "") + (if (t.pinned) "\u2605 " else "") + (if (t.private) "\u263E " else "") + t.label()
+                text = (if (t.media != null) "\u266A " else "") + (if (t.pinned) "\u2605 " else "") + (if (t.private) "\u263E " else "") + tabName(t)
                 textSize = 13f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
                 setTextColor(ink); gravity = Gravity.CENTER_VERTICAL
                 setPadding(px(10), 0, px(2), 0)
@@ -1299,7 +1307,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             chip.addView(TextView(this).apply {
-                text = "\u266A " + LocalPlayer.name
+                text = "\u266A " + (if (stream()) "playing" else LocalPlayer.name)
                 textSize = 13f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
                 setTextColor(ink); gravity = Gravity.CENTER_VERTICAL
                 setPadding(px(10), 0, px(2), 0)
@@ -1313,6 +1321,17 @@ class MainActivity : AppCompatActivity() {
             })
             tbTabs.addView(chip)
         }
+    }
+
+    private fun stream() = p.getBoolean("stream_mode", false)
+    private fun tabName(t: Tab): String = if (stream()) "tab " + (tabs.indexOf(t) + 1) else t.label()
+
+    private fun toggleStream() {
+        val on = !stream()
+        p.edit().putBoolean("stream_mode", on).apply()
+        refreshUrlText(); refreshUi(); refreshTaskbar(true); tabsPanel.refresh()
+        Pop.show(this, if (on) "Stream mode ON: tab names and addresses are hidden" else "Stream mode off")
+        kuu.say(Mood.SHIELD, if (on) "stream mode on! i'll keep your tabs secret~" else "stream mode off~")
     }
 
     private fun isLand() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -1350,24 +1369,24 @@ class MainActivity : AppCompatActivity() {
 
     /** Web pages that play audio/video keep going in the background, with notification controls. */
     private fun attachMedia(t: Tab) {
-        t.session.setMediaSessionDelegate(object : GeckoSession.MediaSession.Delegate {
-            override fun onActivated(session: GeckoSession, mediaSession: GeckoSession.MediaSession) {
+        t.session.setMediaSessionDelegate(object : MediaSession.Delegate {
+            override fun onActivated(session: GeckoSession, mediaSession: MediaSession) {
                 t.media = mediaSession; mediaChanged(t)
             }
-            override fun onDeactivated(session: GeckoSession, mediaSession: GeckoSession.MediaSession) {
+            override fun onDeactivated(session: GeckoSession, mediaSession: MediaSession) {
                 if (t.media === mediaSession) { t.media = null; t.mediaPlaying = false }
                 mediaChanged(t)
             }
-            override fun onMetadata(session: GeckoSession, mediaSession: GeckoSession.MediaSession, meta: GeckoSession.MediaSession.Metadata) {
+            override fun onMetadata(session: GeckoSession, mediaSession: MediaSession, meta: MediaSession.Metadata) {
                 t.mediaTitle = meta.title ?: ""; mediaChanged(t)
             }
-            override fun onPlay(session: GeckoSession, mediaSession: GeckoSession.MediaSession) {
+            override fun onPlay(session: GeckoSession, mediaSession: MediaSession) {
                 t.mediaPlaying = true; mediaChanged(t)
             }
-            override fun onPause(session: GeckoSession, mediaSession: GeckoSession.MediaSession) {
+            override fun onPause(session: GeckoSession, mediaSession: MediaSession) {
                 t.mediaPlaying = false; mediaChanged(t)
             }
-            override fun onStop(session: GeckoSession, mediaSession: GeckoSession.MediaSession) {
+            override fun onStop(session: GeckoSession, mediaSession: MediaSession) {
                 t.mediaPlaying = false; t.media = null; mediaChanged(t)
             }
         })
@@ -1465,7 +1484,7 @@ class MainActivity : AppCompatActivity() {
         if (t.isEmpty() || t == (cur?.url ?: "")) { hideSuggestions(); return }
         val rows = mutableListOf<Pair<String, String>>()
         rows.add(Pair("\u2661 go / search: $t", t))
-        for ((url, title) in db.suggest(t)) {
+        for ((url, title) in (if (stream()) emptyList() else db.suggest(t))) {
             val host = hostOf(url).removePrefix("www.")
             rows.add(Pair((if (title.isNotEmpty()) "$title - " else "") + host.ifEmpty { url }, url))
         }

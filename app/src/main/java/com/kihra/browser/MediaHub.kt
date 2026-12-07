@@ -10,6 +10,7 @@ object MediaHub {
         fun play()
         fun pause()
         fun stop()
+        fun next() { }
     }
 
     @Volatile var remote: Remote? = null

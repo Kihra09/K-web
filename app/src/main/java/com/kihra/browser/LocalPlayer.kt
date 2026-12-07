@@ -7,8 +7,13 @@ import android.net.Uri
 import android.os.PowerManager
 import android.view.SurfaceHolder
 
-/** Player.exe's engine. Lives outside any screen, so music and video keep playing until stopped. */
+/** Player.exe's engine with a play queue. Lives outside any screen, so playback continues until stopped. */
 object LocalPlayer : MediaHub.Remote {
+    class Item(val uri: Uri, val name: String, val type: String)
+
+    private val queue = mutableListOf<Item>()
+    var index = -1
+        private set
     private var mp: MediaPlayer? = null
     private var app: Context? = null
     var uri: Uri? = null
@@ -27,22 +32,62 @@ object LocalPlayer : MediaHub.Remote {
     var onVideoSize: (() -> Unit)? = null
 
     fun active(): Boolean = mp != null
-    fun sig(): String = if (mp != null) "|P" + name.take(12) + playing else ""
+    fun sig(): String = if (mp != null) "|P" + name.take(12) + playing + index else ""
+    fun hasNext(): Boolean = index + 1 < queue.size
+    fun hasPrev(): Boolean = index > 0
+    fun queueNames(): List<String> = queue.map { it.name }
 
+    /** Plays one file now and makes it the whole queue. */
     fun open(ctx: Context, u: Uri, n: String, type: String) {
-        if (mp != null) {
-            if (uri == u) return
-            stop()
+        if (mp != null && uri == u) return
+        queue.clear()
+        queue.add(Item(u, n, type))
+        index = 0
+        start(ctx.applicationContext, queue[0])
+    }
+
+    /** Adds files to the end of the queue; starts playing if nothing is playing. */
+    fun enqueue(ctx: Context, items: List<Item>) {
+        if (items.isEmpty()) return
+        val first = queue.size
+        queue.addAll(items)
+        if (mp == null) {
+            index = first
+            start(ctx.applicationContext, queue[first])
+        } else changed()
+    }
+
+    fun playAt(i: Int) {
+        val a = app ?: return
+        if (i in queue.indices) {
+            index = i
+            start(a, queue[i])
         }
-        val a = ctx.applicationContext
-        app = a
-        uri = u
-        name = n
-        isVideo = type.startsWith("video/")
+    }
+
+    override fun next() { if (hasNext()) playAt(index + 1) }
+    fun prev() { if (position() > 3000 || !hasPrev()) seekTo(0) else playAt(index - 1) }
+
+    private fun dropPlayer() {
+        val m = mp
+        mp = null
+        uri = null
         ready = false
         playing = false
         videoW = 0
         videoH = 0
+        if (m != null) {
+            try { m.stop() } catch (e: Exception) { }
+            try { m.release() } catch (e: Exception) { }
+        }
+    }
+
+    private fun start(a: Context, item: Item) {
+        dropPlayer()
+        app = a
+        uri = item.uri
+        name = item.name
+        isVideo = item.type.startsWith("video/")
         val m = MediaPlayer()
         mp = m
         try {
@@ -53,8 +98,9 @@ object LocalPlayer : MediaHub.Remote {
                     .build()
             )
             m.setWakeMode(a, PowerManager.PARTIAL_WAKE_LOCK)
-            m.setDataSource(a, u)
+            m.setDataSource(a, item.uri)
             m.setOnPreparedListener { pl ->
+                if (mp !== pl) return@setOnPreparedListener
                 ready = true
                 pl.start()
                 playing = true
@@ -66,23 +112,24 @@ object LocalPlayer : MediaHub.Remote {
                 onVideoSize?.invoke()
             }
             m.setOnCompletionListener {
-                playing = false
-                changed()
+                if (mp !== m) return@setOnCompletionListener
+                if (hasNext()) next() else { playing = false; changed() }
             }
             m.setOnErrorListener { _, _, _ ->
-                val c = app
-                stop()
-                if (c != null) Pop.show(c, "Can't play this file here")
+                if (mp === m) failed(a)
                 true
             }
             m.prepareAsync()
         } catch (e: Exception) {
-            val c = app
-            stop()
-            if (c != null) Pop.show(c, "Can't play this file here")
+            failed(a)
             return
         }
         changed()
+    }
+
+    private fun failed(a: Context) {
+        Pop.show(a, "Can't play this file here")
+        if (hasNext()) next() else stop()
     }
 
     private fun changed() {
@@ -106,17 +153,9 @@ object LocalPlayer : MediaHub.Remote {
 
     override fun stop() {
         val a = app
-        val m = mp
-        mp = null
-        uri = null
-        ready = false
-        playing = false
-        videoW = 0
-        videoH = 0
-        if (m != null) {
-            try { m.stop() } catch (e: Exception) { }
-            try { m.release() } catch (e: Exception) { }
-        }
+        dropPlayer()
+        queue.clear()
+        index = -1
         if (a != null) MediaHub.release(a, this)
         onChange?.invoke()
     }

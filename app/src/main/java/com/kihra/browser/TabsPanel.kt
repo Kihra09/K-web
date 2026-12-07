@@ -28,7 +28,8 @@ class TabsPanel(
     private val onNew: (Boolean) -> Unit,
     private val extra: () -> String?,
     private val onExtra: () -> Unit,
-    private val onExtraClose: () -> Unit
+    private val onExtraClose: () -> Unit,
+    private val hide: () -> Boolean
 ) {
     private val panel: FrameLayout = host.findViewById(R.id.tabsPanel)
     private val card: LinearLayout = host.findViewById(R.id.tabsCard)
@@ -157,7 +158,7 @@ class TabsPanel(
             setBackgroundColor(bar)
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(104))
         }
-        val bmp = t.thumb
+        val bmp = if (hide()) null else t.thumb
         if (bmp != null) {
             thumbFrame.addView(ImageView(act).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
@@ -165,12 +166,12 @@ class TabsPanel(
             }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         } else {
             thumbFrame.addView(TextView(act).apply {
-                text = (t.label().firstOrNull()?.uppercase() ?: "?")
+                text = if (hide()) "\u2605" else (t.label().firstOrNull()?.uppercase() ?: "?")
                 textSize = 40f; setTextColor(ink); gravity = Gravity.CENTER
             }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
         val name = TextView(act).apply {
-            text = (if (t.pinned) "\u2605 " else "") + (if (t.private) "\u263E " else "") + t.label()
+            text = (if (t.pinned) "\u2605 " else "") + (if (t.private) "\u263E " else "") + (if (hide()) "tab" else t.label())
             textSize = 13f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
             setTextColor(textColor); setPadding(0, dp(6), 0, dp(6))
             if (isCur) setTypeface(null, Typeface.BOLD)

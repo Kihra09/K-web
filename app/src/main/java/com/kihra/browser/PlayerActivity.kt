@@ -7,6 +7,9 @@ import android.content.res.Configuration
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.provider.OpenableColumns
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import android.os.Handler
 import android.os.Looper
 import android.util.Rational
@@ -40,6 +43,10 @@ class PlayerActivity : AppCompatActivity() {
     private var seek: SeekBar? = null
     private var timeV: TextView? = null
     private var tracking = false
+    private var builtVideo = false
+    private var nameV: TextView? = null
+    private var shownTitle = ""
+    private val picker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> addFiles(uris) }
     private var inPip = false
     private val tick = object : Runnable {
         override fun run() { update(); ui.postDelayed(this, 500) }
@@ -88,6 +95,7 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun build() {
         val video = LocalPlayer.isVideo
+        builtVideo = video
         val r = FrameLayout(this)
         root = r
         if (video) r.setBackgroundColor(0xFF000000.toInt()) else r.background = Cfg.patternBg(this)
@@ -109,30 +117,26 @@ class PlayerActivity : AppCompatActivity() {
             (d as? BitmapDrawable)?.isFilterBitmap = false
             r.addView(ImageView(this).apply { setImageDrawable(d) },
                 FrameLayout.LayoutParams(dp(150), dp(150), Gravity.CENTER).apply { bottomMargin = dp(40) })
-            r.addView(TextView(this).apply {
+            nameV = TextView(this).apply {
                 text = LocalPlayer.name
                 textSize = 16f
                 setTextColor(INK)
                 gravity = Gravity.CENTER
                 setPadding(dp(20), 0, dp(20), 0)
-            }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER)
+            }
+            r.addView(nameV, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER)
                 .apply { topMargin = dp(110) })
         }
 
         val bar = LinearLayout(this)
-        bar.orientation = LinearLayout.HORIZONTAL
-        bar.gravity = Gravity.CENTER_VERTICAL
+        bar.orientation = LinearLayout.VERTICAL
         bar.setPadding(dp(8), dp(8), dp(8), dp(8))
         bar.background = box(0xF2FBEFFF.toInt(), BORDER, 3)
         controls = bar
 
-        val pb = button("\u275A\u275A") {
-            if (LocalPlayer.playing) LocalPlayer.pause() else LocalPlayer.play()
-            update()
-        }
-        playBtn = pb
-        bar.addView(pb)
-
+        val top = LinearLayout(this)
+        top.orientation = LinearLayout.HORIZONTAL
+        top.gravity = Gravity.CENTER_VERTICAL
         val sb = SeekBar(this)
         sb.progressTintList = ColorStateList.valueOf(0xFFFF7ED8.toInt())
         sb.thumbTintList = ColorStateList.valueOf(0xFFFF7ED8.toInt())
@@ -148,17 +152,31 @@ class PlayerActivity : AppCompatActivity() {
             }
         })
         seek = sb
-        bar.addView(sb)
-
+        top.addView(sb)
         val tv = TextView(this)
         tv.textSize = 12f
         tv.setTextColor(INK)
-        tv.setPadding(dp(6), 0, dp(8), 0)
+        tv.setPadding(dp(6), 0, dp(4), 0)
         timeV = tv
-        bar.addView(tv)
+        top.addView(tv)
+        bar.addView(top)
 
-        if (video) bar.addView(button("\u25A2") { enterPip() })
-        bar.addView(button("\u25A0") { LocalPlayer.stop(); finish() })
+        val btns = LinearLayout(this)
+        btns.orientation = LinearLayout.HORIZONTAL
+        btns.gravity = Gravity.CENTER
+        btns.setPadding(0, dp(6), 0, 0)
+        btns.addView(button("\u23EE") { LocalPlayer.prev(); update() })
+        val pb = button("\u275A\u275A") {
+            if (LocalPlayer.playing) LocalPlayer.pause() else LocalPlayer.play()
+            update()
+        }
+        playBtn = pb
+        btns.addView(pb)
+        btns.addView(button("\u23ED") { LocalPlayer.next(); update() })
+        btns.addView(button("\u2630") { showQueue() })
+        if (video) btns.addView(button("\u25A2") { enterPip() })
+        btns.addView(button("\u25A0") { LocalPlayer.stop(); finish() })
+        bar.addView(btns)
 
         r.addView(bar, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
         setContentView(r)
@@ -188,6 +206,8 @@ class PlayerActivity : AppCompatActivity() {
             if (!isFinishing) finish()
             return
         }
+        if (LocalPlayer.isVideo != builtVideo) { build(); return }
+        if (LocalPlayer.name != shownTitle) { shownTitle = LocalPlayer.name; nameV?.text = shownTitle }
         val d = LocalPlayer.duration()
         val pos = LocalPlayer.position()
         if (!tracking) {
@@ -196,6 +216,34 @@ class PlayerActivity : AppCompatActivity() {
             timeV?.text = fmt(pos) + " / " + fmt(d)
         }
         playBtn?.text = if (LocalPlayer.playing) "\u275A\u275A" else "\u25B6"
+    }
+
+    private fun displayName(u: android.net.Uri): String {
+        try {
+            contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) return c.getString(0) ?: "file"
+            }
+        } catch (e: Exception) { }
+        return u.lastPathSegment ?: "file"
+    }
+
+    private fun addFiles(uris: List<android.net.Uri>) {
+        if (uris.isEmpty()) return
+        val items = uris.map { u ->
+            try { contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (e: Exception) { }
+            LocalPlayer.Item(u, displayName(u), contentResolver.getType(u) ?: "audio/*")
+        }
+        LocalPlayer.enqueue(this, items)
+        Pop.show(this, "Added " + items.size + " to the queue \u2661")
+        update()
+    }
+
+    private fun showQueue() {
+        val names = LocalPlayer.queueNames().mapIndexed { i, n -> (if (i == LocalPlayer.index) "\u25B6 " else "    ") + n }
+        AlertDialog.Builder(this).setTitle("Queue \u2661")
+            .setItems(names.toTypedArray()) { _, i -> LocalPlayer.playAt(i); update() }
+            .setPositiveButton("Add files") { _, _ -> picker.launch(arrayOf("audio/*", "video/*")) }
+            .setNegativeButton("Close", null).show()
     }
 
     private fun enterPip() {
