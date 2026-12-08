@@ -1,5 +1,19 @@
 # K-web changelog (Tempo)
 
+## update25 - v1.24.0 (includes update24)
+- Pixel + UI/UX designer + Normal user: TAB CARDS. The tab grid now shows real tab cards: a header with the site's small icon, the title and the close X at the TOP RIGHT (like a computer tab), the page preview below. Hold a card to pin it. The old bottom buttons are gone
+- Kuu keeper: Kuu is much more interactive. She comments on the sites you open (video, music, games, shopping, code, social, news, search, AI...), and on the video or song you start (web pages and Player.exe). Scripted by default (private, on your phone); with AI and "Let Kuu see the title" on she writes her own comments
+- Kuu keeper: "Kuu comments" setting (quiet / normal / chatty) in Settings > Kuu. Say "shh" in her chat, or tap the "shh on this site" chip, and she stays quiet on that site. She never comments in private tabs or stream mode
+- Kuu keeper: she asks if you want a break after an hour of browsing, naps after 3 quiet minutes and wakes when you come back, and answers "what is this page?"
+- Normal user: three one-time tips from Kuu (menu and More, Extensions, Stream mode)
+- Declutterer: Kuu's chat chips cut from 7 to 6
+- Tempo: version 1.24.0; the zip is always kweb.zip
+
+## (update24 notes, included above)
+- Normal user + Kuu keeper: Kuu gives three short one-time tips after this update (menu and More, Extensions, Stream mode), then never again
+- Declutterer: checked every resource and function; nothing unused is left. The zip is now always named kweb.zip
+- Tempo: version 1.23.0
+
 ## update23 - v1.22.0
 - Declutterer: Settings went from 9 cards to 6 (Kuu merged with KuuAI, Help + Legal + About became "About & Help"). Everyday options show; rare ones hide until you press "Show advanced options" in General.exe. Long texts are shorter. The menu's "More" page is now in short labelled groups (Page, Tabs, Link & site, K-web)
 - Declutterer: small web helpers moved out of the 1,400-line MainActivity into WebTools.kt

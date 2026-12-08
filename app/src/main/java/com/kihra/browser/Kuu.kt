@@ -85,6 +85,7 @@ class Kuu(
         send.setOnClickListener { submit() }
         input.setOnEditorActionListener { _, _, _ -> submit(); true }
         buildChips()
+        handler.postDelayed({ napTick.run() }, 30000)
         host.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, orr, ob ->
             if (r - l != orr - ol || b - t != ob - ot) place()
         }
@@ -130,7 +131,7 @@ class Kuu(
     }
 
     private fun buildChips() {
-        for (s in listOf("hi", "how are you?", "tell me a joke", "how many trackers?", "I'm bored", "night tint", "help")) {
+        for (s in listOf("hi", "how are you?", "tell me a joke", "I'm bored", "shh on this site", "help")) {
             val c = TextView(act).apply {
                 text = s; textSize = 12f
                 setPadding(px(8), px(5), px(8), px(5))
@@ -191,10 +192,27 @@ class Kuu(
 
     private fun baseMood(): Mood {
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        return if (angry) Mood.ANGRY else if (hour in 0..4) Mood.SLEEPY else Mood.HAPPY
+        return if (angry) Mood.ANGRY else if (hour in 0..4 || napping) Mood.SLEEPY else Mood.HAPPY
     }
 
     // ---------- speaking ----------
+
+    /** Kuu naps when nobody touches the screen for 3 minutes and wakes up when you come back. */
+    var activity: () -> Long = { SystemClock.uptimeMillis() }
+    private var napping = false
+    private val napTick = object : Runnable {
+        override fun run() {
+            val idle = SystemClock.uptimeMillis() - activity()
+            if (!napping && idle > 180_000 && !angry && win.visibility == View.VISIBLE) {
+                napping = true
+                setMood(Mood.SLEEPY)
+            } else if (napping && idle < 5_000) {
+                napping = false
+                say(Mood.HAPPY, "oh! you're back \u2661", true)
+            }
+            handler.postDelayed(this, 30000)
+        }
+    }
 
     private var typer: Runnable? = null
     private var partialShown = false

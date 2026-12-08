@@ -250,6 +250,17 @@ class SettingsActivity : AppCompatActivity() {
 
         // ---- Kuu AI ----
         val ai = card(col, "Kuu.exe")
+        val chatNames = arrayOf("quiet (only when I talk to her)", "normal", "chatty")
+        var chatBtn: Button? = null
+        chatBtn = pxBtn(ai, "Kuu comments: " + chatNames[p.getInt("kuu_chat_level", 1).coerceIn(0, 2)]) {
+            AlertDialog.Builder(this).setTitle("How much should Kuu comment? \u2661")
+                .setSingleChoiceItems(chatNames, p.getInt("kuu_chat_level", 1).coerceIn(0, 2)) { dlg, which ->
+                    p.edit().putInt("kuu_chat_level", which).apply()
+                    chatBtn?.text = "Kuu comments: " + chatNames[which]
+                    dlg.dismiss()
+                }
+                .setNegativeButton("Cancel", null).show()
+        }
         ai.addView(TextView(this).apply {
             text = "Let Kuu really talk with you, with her own saved personality and memory. You bring your own API key. " +
                 "Works with Gemini, Grok, Groq, OpenRouter, OpenAI, Claude, DeepSeek, Mistral or your own computer. Free: Gemini, Groq and some OpenRouter models. Your messages go to the AI you pick (never to K-web). Her chat and memories stay on this phone."

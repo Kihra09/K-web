@@ -76,6 +76,7 @@ import org.mozilla.geckoview.GeckoSessionSettings
 import com.kihra.browser.WebTools.hostOf
 import com.kihra.browser.WebTools.isLocalHost
 import com.kihra.browser.WebTools.stripTracking
+import kotlin.random.Random
 import org.mozilla.geckoview.GeckoView
 import org.mozilla.geckoview.StorageController
 import org.mozilla.geckoview.WebResponse
@@ -150,12 +151,19 @@ class MainActivity : AppCompatActivity() {
     private var inPip = false
     private var suppressSug = false
     private val httpOk = mutableSetOf<String>()
+    private var lastRemarkAt = 0L
+    private var lastRemarkHost = ""
+    private var lastMediaKey = ""
+    private var lastMediaAt = 0L
+    private var sessionStart = SystemClock.uptimeMillis()
+    private var nextBreakMin = 60L
+    private var lastPauseAt = 0L
     private val upgradeAt = HashMap<String, Long>()
     private var warnTab: Tab? = null
     private var warnUrl = ""
     private var tbSig = ""
     private val clockTick = object : Runnable {
-        override fun run() { updateClock(); handler.postDelayed(this, 20000) }
+        override fun run() { updateClock(); kuuBreakCheck(); handler.postDelayed(this, 20000) }
     }
     private var blocked = 0
     private val roleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
@@ -252,6 +260,7 @@ class MainActivity : AppCompatActivity() {
         gecko.setAutofillEnabled(true)
         blocked = p.getInt("blocked", 0)
         kuu = Kuu(this, pullFrame, p, sfx, { KuuStats(tabs.size, blocked, if (p.getBoolean("kuu_see_page", false) && cur?.private != true && !stream()) (cur?.title ?: "") else "") }, { a -> kuuAction(a) })
+        kuu.activity = { pullFrame.lastTouch }
         kuu.start()
         pullFrame.exclude = findViewById(R.id.kuuWin)
         tabsPanel = TabsPanel(
@@ -261,7 +270,7 @@ class MainActivity : AppCompatActivity() {
             { t -> select(t) }, { t -> requestClose(t) }, { priv -> newTab(priv) },
             { if (LocalPlayer.active()) "\u266A " + LocalPlayer.name else null }, { openPlayer() }, { LocalPlayer.stop() }, { stream() }
         )
-        LocalPlayer.onChange = { runOnUiThread { refreshTaskbar(true); tabsPanel.refresh() } }
+        LocalPlayer.onChange = { runOnUiThread { refreshTaskbar(true); tabsPanel.refresh(); kuuRemarkMedia(LocalPlayer.name, LocalPlayer.playing, false) } }
         tabsPanel.start()
         pullHint.background = pixelBox(0xF2FFFFFF.toInt(), 0xFF4B2BC4.toInt(), 2)
         pullHint.setTextColor(0xFF4B2BC4.toInt())
@@ -391,6 +400,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        val nowMs = SystemClock.uptimeMillis()
+        if (nowMs - lastPauseAt > 10 * 60_000L) { sessionStart = nowMs; nextBreakMin = 60L }
         refreshUi()
         refreshTaskbar(true)
         DownloadHub.listener = { ev, name ->
@@ -438,6 +449,7 @@ class MainActivity : AppCompatActivity() {
         val pins = JSONArray()
         pub.forEach { pins.put(it.pinned) }
         DownloadHub.listener = null
+        lastPauseAt = SystemClock.uptimeMillis()
         handler.removeCallbacks(clockTick)
         p.edit().putString("tabs", arr.toString()).putInt("tab_idx", pub.indexOf(cur).coerceAtLeast(0)).putInt("blocked", blocked).putString("tab_pins", pins.toString()).apply()
     }
@@ -650,6 +662,7 @@ class MainActivity : AppCompatActivity() {
             override fun onTitleChange(session: GeckoSession, title: String?) {
                 t.title = title ?: ""
                 if (!t.private && t.url.startsWith("http")) db.setHistoryTitle(t.url, t.title)
+                handler.postDelayed({ kuuRemarkSite(t) }, 1500)
             }
             override fun onCloseRequest(session: GeckoSession) { closeTab(t) }
             override fun onFullScreen(session: GeckoSession, fullScreen: Boolean) {
@@ -1029,8 +1042,63 @@ class MainActivity : AppCompatActivity() {
 
     private fun mascotSay(mood: Mood, text: String) { kuu.say(mood, text) }
 
+    // ---------- Kuu notices what you do (never in private tabs or stream mode) ----------
+    private fun kuuChat() = p.getInt("kuu_chat_level", 1)
+
+    private fun kuuAiRemarks() = p.getBoolean("kuu_see_page", false) && KuuAi.enabled(this) && KuuAi.prov(p).type != "offline"
+
+    private fun kuuRemark(what: String, fallback: Mood, line: String) {
+        if (kuuAiRemarks()) {
+            KuuAi.remark(this, KuuStats(tabs.size, blocked, ""), KuuBrain.level(p.getInt("kuu_pets", 0)), what) { r ->
+                runOnUiThread { if (r != null) kuu.say(r.mood, r.text) else kuu.say(fallback, line) }
+            }
+        } else kuu.say(fallback, line)
+    }
+
+    private fun kuuRemarkSite(t: Tab) {
+        if (t !== cur || t.private || stream() || kuuChat() == 0 || !p.getBoolean("mascot", true)) return
+        val h = hostOf(t.url)
+        if (h.isEmpty() || h == lastRemarkHost || !t.url.startsWith("http")) return
+        if ((p.getStringSet("kuu_muted", emptySet()) ?: emptySet()).contains(h)) return
+        val now = SystemClock.uptimeMillis()
+        if (now - lastRemarkAt < (if (kuuChat() == 2) 60_000L else 300_000L)) return
+        lastRemarkHost = h
+        if (kuuChat() == 1 && Random.nextInt(100) >= 40) return
+        lastRemarkAt = now
+        val cat = KuuRemarks.category(h, t.title)
+        kuuRemark("the user just opened a web page titled \"" + t.title.take(80) + "\" on " + h, KuuRemarks.mood(cat), KuuRemarks.line(cat))
+    }
+
+    private fun kuuRemarkMedia(title: String, playing: Boolean, priv: Boolean) {
+        if (!playing || priv || stream() || kuuChat() == 0 || title.isBlank() || title == lastMediaKey) return
+        val now = SystemClock.uptimeMillis()
+        if (now - lastMediaAt < 20_000L) return
+        lastMediaKey = title
+        if (kuuChat() == 1 && Random.nextInt(100) >= 60) return
+        lastMediaAt = now
+        kuuRemark("the user just started playing \"" + title.take(80) + "\"", Mood.PARTY, KuuRemarks.watching(title))
+    }
+
+    private fun kuuBreakCheck() {
+        if (kuuChat() == 0 || stream() || !p.getBoolean("mascot", true)) return
+        val mins = (SystemClock.uptimeMillis() - sessionStart) / 60000
+        if (mins >= nextBreakMin) {
+            nextBreakMin += 60
+            val hrs = mins / 60
+            kuu.say(Mood.HAPPY, "you've been browsing for about $hrs " + (if (hrs == 1L) "hour" else "hours") + "... stretch and drink some water? \u2661")
+        }
+    }
+
     private fun kuuAction(a: String) {
         when (a) {
+            "mute_site" -> {
+                val h = hostOf(cur?.url ?: "")
+                if (h.isNotEmpty()) {
+                    val set = (p.getStringSet("kuu_muted", emptySet()) ?: emptySet()).toMutableSet()
+                    set.add(h)
+                    p.edit().putStringSet("kuu_muted", set).apply()
+                }
+            }
             "newtab" -> newHomeTab()
             "private" -> newTab(true)
             "tint" -> cycleTint()
@@ -1110,6 +1178,15 @@ class MainActivity : AppCompatActivity() {
                 mascotSay(Mood.HAPPY, "Hi hi! I'm Kuu, your browsing buddy \u2661 tap me!")
             }
         }, 900)
+        // three short one-time tips (never repeated)
+        if (!p.getBoolean("tips_v1", false)) {
+            p.edit().putBoolean("tips_v1", true).apply()
+            listOf(
+                "tip: the menu button has everything, and \"More\" has the rarer stuff \u2661",
+                "tip: menu > Extensions adds Firefox extensions, like dark mode~",
+                "tip: streaming? menu > Stream mode hides your tab names and addresses \u2661"
+            ).forEachIndexed { i, t -> handler.postDelayed({ if (!isFinishing) kuu.say(Mood.SPARKLE, t) }, 9000L + i * 8000L) }
+        }
     }
 
     private fun maybeAskDefault() {
@@ -1450,6 +1527,7 @@ class MainActivity : AppCompatActivity() {
     private fun mediaChanged(t: Tab) {
         if (t.media != null) MediaHub.publish(this, t.remote, t.mediaTitle.ifEmpty { t.label() }, t.mediaPlaying)
         else MediaHub.release(this, t.remote)
+        if (t.media != null) kuuRemarkMedia(t.mediaTitle.ifEmpty { t.label() }, t.mediaPlaying, t.private)
         refreshTaskbar(false)
     }
 

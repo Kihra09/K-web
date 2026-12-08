@@ -55,7 +55,7 @@ object KuuAi {
         else -> "HTTP $code"
     }
 
-    private val ACTIONS = setOf("newtab", "private", "tint", "downloads", "settings", "bookmark")
+    private val ACTIONS = setOf("newtab", "private", "tint", "downloads", "settings", "bookmark", "mute_site")
 
     const val DEFAULT_PERSONA =
         "You are Kuu, a tiny pastel pixel bunny who lives inside the K-web browser, in a draggable window called Kuu.exe. " +
@@ -71,7 +71,7 @@ object KuuAi {
             "Kindly decline anything harmful, hateful or sexual, in character.\n" +
             "Controls: you may end a reply with tags the app understands. [[mood:happy]] [[mood:sleepy]] [[mood:shield]] [[mood:party]] " +
             "[[mood:sparkle]] [[mood:angry]] [[mood:blush]] or [[mood:sad]] sets your face. If the user clearly asks you to do one of these, " +
-            "add [[do:newtab]], [[do:private]], [[do:tint]], [[do:downloads]], [[do:settings]] or [[do:bookmark]]. " +
+            "add [[do:newtab]], [[do:private]], [[do:tint]], [[do:downloads]], [[do:settings]], [[do:bookmark]] or [[do:mute_site]] (stay quiet about the current site). " +
             "If the user tells you something worth remembering about them, add [[remember:short note]] (max 15 words, never passwords or secrets)."
 
     fun persona(ctx: Context): String =
@@ -121,6 +121,21 @@ object KuuAi {
                 lastError = ""
                 done(true, (if (note != null) "$note " else "") + raw.replace(Regex("\\[\\[[^\\]]*\\]\\]"), "").trim().take(90))
             } catch (e: Exception) { done(false, e.message ?: "failed") }
+        }.start()
+    }
+
+    /** A one-off comment about what the user opened or plays (no chat memory is touched). */
+    fun remark(ctx: Context, st: KuuStats, level: Int, what: String, done: (Reply?) -> Unit) {
+        Thread {
+            val r = try {
+                val p = Cfg.prefs(ctx)
+                val key = getKey(ctx) ?: throw IOException("no API key saved")
+                val system = systemPrompt(ctx, st, level)
+                val msg = "(Not a question. React in one short in-character remark, 12 words at most, no questions, to this: $what)"
+                val rep = parse(ctx, callModel(ctx, p, key, system, listOf(Pair("user", msg)), null))
+                if (rep.text.isBlank()) null else Reply(rep.mood, rep.text, null)
+            } catch (e: Exception) { null }
+            done(r)
         }.start()
     }
 

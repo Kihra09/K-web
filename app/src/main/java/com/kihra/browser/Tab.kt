@@ -23,5 +23,7 @@ class Tab(val session: GeckoSession, val private: Boolean) {
     }
     var pinned = false
     var thumb: android.graphics.Bitmap? = null
+    var icon: android.graphics.Bitmap? = null
+    var iconHost = ""
     fun label(): String = title.ifEmpty { url.ifEmpty { "New tab" } }
 }

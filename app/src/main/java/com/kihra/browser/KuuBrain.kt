@@ -102,6 +102,11 @@ object KuuBrain {
                 else -> Reply(Mood.HAPPY, "${st.tabs} tab" + (if (st.tabs == 1) "" else "s") + " open. perfectly reasonable \u2661")
             }
 
+        if (has("shh", "be quiet", "stop commenting", "mute this", "quiet on this"))
+            return Reply(Mood.HAPPY, "okay, i'll stay quiet on this site \u2661", "mute_site")
+        if (has("this page", "this site", "what am i", "where am i"))
+            return if (st.page.isNotBlank()) Reply(Mood.HAPPY, "you're on \"" + st.page.take(50) + "\" \u2661 " + KuuRemarks.line(KuuRemarks.category("", st.page)))
+            else Reply(Mood.SAD, "i can't see the page... turn on \"Let Kuu see the title\" in Settings > Kuu (advanced) \u2661")
         if (has("new tab", "open tab", "open a tab")) return Reply(Mood.HAPPY, "okie, new tab \u2661", "newtab")
         if (has("private", "incognito", "secret")) return Reply(Mood.HAPPY, "shh... private tab, nobody will know \u2661", "private")
         if (has("night", "tint", "dark mode", "my eyes", "too bright"))

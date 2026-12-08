@@ -140,24 +140,43 @@ class TabsPanel(
         adapter.notifyDataSetChanged()
     }
 
+    /** A tab card like a computer tab: [icon] title ........ [X] on top (X always top right), page preview below. */
     private fun cardFor(t: Tab): View {
         val c = colors()
         val ink = c[0]
         val bar = c[1]
         val bg = c[2]
         val isCur = t === current()
-        val fill = if (t.private) 0xFF2A0A3D.toInt() else bg
-        val textColor = if (t.private) 0xFFFFD6F5.toInt() else ink
+        val priv = t.private
+        val fill = if (priv) 0xFF2A0A3D.toInt() else bg
+        val textColor = if (priv) 0xFFFFD6F5.toInt() else ink
         val box = LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL
-            background = pixel(fill, if (isCur) 0xFFFF5FBF.toInt() else ink, if (isCur) 4 else 2)
-            setPadding(dp(6), dp(6), dp(6), dp(6))
+            background = pixel(fill, if (isCur) 0xFFFF5FBF.toInt() else ink, if (isCur) 4 else 3)
+            setPadding(dp(3), dp(3), dp(3), dp(3))
             setOnClickListener { onPick(t); close() }
+            setOnLongClickListener { t.pinned = !t.pinned; refresh(); true }
         }
-        val thumbFrame = FrameLayout(act).apply {
-            setBackgroundColor(bar)
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(104))
+        val header = LinearLayout(act).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(if (isCur) 0xFFFFC2EE.toInt() else if (priv) 0xFF4A1A66.toInt() else bar)
+            setPadding(dp(8), 0, 0, 0)
         }
+        header.addView(iconView(t, ink), LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(8) })
+        header.addView(TextView(act).apply {
+            text = (if (t.pinned) "\u2605 " else "") + (if (priv) "\u263E " else "") + (if (hide()) "tab" else t.label())
+            textSize = 13f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            setTextColor(textColor)
+            if (isCur) setTypeface(null, Typeface.BOLD)
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        header.addView(TextView(act).apply {
+            text = "\u2715"; textSize = 17f; setTextColor(textColor); gravity = Gravity.CENTER
+            setOnClickListener { onClose(t) }
+        }, LinearLayout.LayoutParams(dp(42), dp(40)))
+        box.addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)))
+
+        val thumbFrame = FrameLayout(act).apply { setBackgroundColor(bar) }
         val bmp = if (hide()) null else t.thumb
         if (bmp != null) {
             thumbFrame.addView(ImageView(act).apply {
@@ -170,24 +189,36 @@ class TabsPanel(
                 textSize = 40f; setTextColor(ink); gravity = Gravity.CENTER
             }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
-        val name = TextView(act).apply {
-            text = (if (t.pinned) "\u2605 " else "") + (if (t.private) "\u263E " else "") + (if (hide()) "tab" else t.label())
-            textSize = 13f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-            setTextColor(textColor); setPadding(0, dp(6), 0, dp(6))
-            if (isCur) setTypeface(null, Typeface.BOLD)
-        }
-        val row = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL }
-        fun mk(label: String, onClick: () -> Unit): TextView = TextView(act).apply {
-            text = label; textSize = 13f; setTextColor(ink); gravity = Gravity.CENTER
-            background = pixel(0xFFFFD1F0.toInt(), ink, 2)
-            layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(4) }
-            setOnClickListener { onClick() }
-        }
-        row.addView(mk(if (t.pinned) "unpin" else "pin") { t.pinned = !t.pinned; refresh() })
-        row.addView(mk("\u2715 close") { onClose(t) })
-        box.addView(thumbFrame)
-        box.addView(name)
-        box.addView(row)
+        box.addView(thumbFrame, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(130)).apply { topMargin = dp(3) })
+        loadIcon(t)
         return box
+    }
+
+    private fun iconView(t: Tab, ink: Int): View {
+        val bmp = if (hide()) null else t.icon
+        if (bmp != null) return ImageView(act).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setImageBitmap(bmp) }
+        return TextView(act).apply {
+            text = if (hide()) "\u2605" else (t.label().firstOrNull()?.uppercase() ?: "?")
+            textSize = 12f; setTextColor(ink); gravity = Gravity.CENTER
+            setBackgroundColor(0xFFFFD1F0.toInt())
+        }
+    }
+
+    /** Fetches the site's small icon once per site (not for private tabs). */
+    private fun loadIcon(t: Tab) {
+        if (t.private || hide() || !t.url.startsWith("http")) return
+        val h = WebTools.hostOf(t.url)
+        if (h.isEmpty() || t.iconHost == h) return
+        t.iconHost = h
+        t.icon = null
+        Thread {
+            try {
+                val cn = java.net.URL("https://$h/favicon.ico").openConnection() as java.net.HttpURLConnection
+                cn.connectTimeout = 4000
+                cn.readTimeout = 4000
+                val bmp = if (cn.responseCode == 200) android.graphics.BitmapFactory.decodeStream(cn.inputStream) else null
+                if (bmp != null) { t.icon = bmp; act.runOnUiThread { refresh() } }
+            } catch (e: Exception) { }
+        }.start()
     }
 }
