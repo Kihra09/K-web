@@ -97,13 +97,14 @@ object KuuAi {
 
     fun enabled(ctx: Context): Boolean = Cfg.prefs(ctx).getBoolean("kuu_ai", false) && getKey(ctx) != null
 
-    private fun callModel(ctx: Context, p: SharedPreferences, key: String, system: String, msgs: List<Pair<String, String>>): String =
+    private fun callModel(ctx: Context, p: SharedPreferences, key: String, system: String, msgs: List<Pair<String, String>>, onPartial: ((String) -> Unit)?): String =
         if (prov(p).type == "offline") KuuLocal.chat(ctx, p.getString("ai_model_offline", null) ?: prov(p).model, system, msgs)
-        else openai(p, key, system, msgs)
+        else openai(p, key, system, msgs, onPartial)
 
-    fun ask(ctx: Context, text: String, st: KuuStats, level: Int, done: (Reply?) -> Unit) {
+    /** onPartial receives the answer as it arrives (word by word) when the AI supports streaming. */
+    fun ask(ctx: Context, text: String, st: KuuStats, level: Int, onPartial: ((String) -> Unit)?, done: (Reply?) -> Unit) {
         Thread {
-            val r = try { chatOnce(ctx, text, st, level) } catch (e: Exception) { lastError = e.message ?: e.javaClass.simpleName; null }
+            val r = try { chatOnce(ctx, text, st, level, onPartial) } catch (e: Exception) { lastError = e.message ?: e.javaClass.simpleName; null }
             if (r != null) lastError = ""
             done(r)
         }.start()
@@ -116,21 +117,21 @@ object KuuAi {
                 if (key.isNullOrBlank()) { done(false, "No API key saved for " + prov(Cfg.prefs(ctx)).label); return@Thread }
                 val p = Cfg.prefs(ctx)
                 val note = verifyModel(ctx, prov(p), key)
-                val raw = callModel(ctx, p, key, "You are Kuu, a cute bunny.", listOf(Pair("user", "say hi in five words")))
+                val raw = callModel(ctx, p, key, "You are Kuu, a cute bunny.", listOf(Pair("user", "say hi in five words")), null)
                 lastError = ""
                 done(true, (if (note != null) "$note " else "") + raw.replace(Regex("\\[\\[[^\\]]*\\]\\]"), "").trim().take(90))
             } catch (e: Exception) { done(false, e.message ?: "failed") }
         }.start()
     }
 
-    private fun chatOnce(ctx: Context, text: String, st: KuuStats, level: Int): Reply? {
+    private fun chatOnce(ctx: Context, text: String, st: KuuStats, level: Int, onPartial: ((String) -> Unit)?): Reply? {
         val p = Cfg.prefs(ctx)
         val key = getKey(ctx) ?: run { lastError = "no API key saved"; return null }
         val system = systemPrompt(ctx, st, level)
         val hist = KuuMemory.history(ctx).takeLast(24).toMutableList()
         hist.add(Pair("user", text))
         val msgs = normalize(hist)
-        val raw = callModel(ctx, p, key, system, msgs)
+        val raw = callModel(ctx, p, key, system, msgs, onPartial)
         val reply = parse(ctx, raw)
         if (reply.text.isBlank()) { lastError = "empty answer"; return null }
         KuuMemory.addTurn(ctx, text, reply.text)
@@ -164,7 +165,7 @@ object KuuAi {
         return out
     }
 
-    private fun openai(p: SharedPreferences, key: String, system: String, msgs: List<Pair<String, String>>): String {
+    private fun openai(p: SharedPreferences, key: String, system: String, msgs: List<Pair<String, String>>, onDelta: ((String) -> Unit)?): String {
         val root = base(p).trimEnd('/')
         if (root.isEmpty()) throw IOException("Set the API address first")
         val arr = JSONArray()
@@ -182,14 +183,66 @@ object KuuAi {
         }
         val url = "$root/chat/completions"
         val hdr = mapOf("Authorization" to "Bearer $key", "content-type" to "application/json")
-        val res = try { post(url, hdr, body.toString()) } catch (e: HttpFail) {
-            if (e.code == 400 && body.has("reasoning_effort")) { body.remove("reasoning_effort"); post(url, hdr, body.toString()) } else throw e
+        return chatText(url, hdr, body, onDelta)
+    }
+
+    /** Streams the answer (words appear as they arrive); falls back to a normal request if streaming is not available. */
+    private fun chatText(url: String, hdr: Map<String, String>, body: JSONObject, onDelta: ((String) -> Unit)?): String {
+        var stream = onDelta != null
+        var tries = 0
+        while (true) {
+            tries++
+            try {
+                if (stream && onDelta != null) {
+                    body.put("stream", true)
+                    val text = postStream(url, hdr, body.toString(), onDelta)
+                    if (text.isBlank()) throw IOException("the AI sent no text")
+                    return text
+                }
+                body.remove("stream")
+                val res = post(url, hdr, body.toString())
+                val choice = JSONObject(res).getJSONArray("choices").getJSONObject(0)
+                val msg = choice.optJSONObject("message")
+                val text = if (msg == null || msg.isNull("content")) "" else msg.optString("content")
+                if (text.isBlank()) throw IOException("the AI sent no text (finish: " + choice.optString("finish_reason", "?") + ")")
+                return text
+            } catch (e: HttpFail) {
+                if (e.code == 400 && body.has("reasoning_effort") && tries < 3) { body.remove("reasoning_effort"); continue }
+                throw e
+            } catch (e: IOException) {
+                if (stream && tries < 3) { stream = false; continue }
+                throw e
+            }
         }
-        val choice = JSONObject(res).getJSONArray("choices").getJSONObject(0)
-        val msg = choice.optJSONObject("message")
-        val text = if (msg == null || msg.isNull("content")) "" else msg.optString("content")
-        if (text.isBlank()) throw IOException("the AI sent no text (finish: " + choice.optString("finish_reason", "?") + ")")
-        return text
+    }
+
+    private fun postStream(url: String, headers: Map<String, String>, body: String, onDelta: (String) -> Unit): String {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.requestMethod = "POST"
+        c.connectTimeout = 20000
+        c.readTimeout = 120000
+        c.doOutput = true
+        c.setRequestProperty("Accept", "text/event-stream")
+        for ((k, v) in headers) c.setRequestProperty(k, v)
+        c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+        val code = c.responseCode
+        if (code !in 200..299) {
+            val txt = c.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+            throw HttpFail(code, hint(code) + " | " + txt.take(100))
+        }
+        val sb = StringBuilder()
+        c.inputStream.bufferedReader().useLines { lines ->
+            for (line in lines) {
+                if (!line.startsWith("data:")) continue
+                val d = line.removePrefix("data:").trim()
+                if (d == "[DONE]") break
+                try {
+                    val t = JSONObject(d).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta")?.optString("content", "") ?: ""
+                    if (t.isNotEmpty() && t != "null") { sb.append(t); onDelta(sb.toString()) }
+                } catch (e: Exception) { }
+            }
+        }
+        return sb.toString()
     }
 
     private fun get(url: String, headers: Map<String, String>): String {

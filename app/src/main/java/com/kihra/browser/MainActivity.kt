@@ -73,6 +73,9 @@ import org.mozilla.geckoview.GeckoSession.ContentDelegate
 import org.mozilla.geckoview.GeckoSession.PermissionDelegate
 import org.mozilla.geckoview.GeckoSession.PromptDelegate
 import org.mozilla.geckoview.GeckoSessionSettings
+import com.kihra.browser.WebTools.hostOf
+import com.kihra.browser.WebTools.isLocalHost
+import com.kihra.browser.WebTools.stripTracking
 import org.mozilla.geckoview.GeckoView
 import org.mozilla.geckoview.StorageController
 import org.mozilla.geckoview.WebResponse
@@ -148,10 +151,6 @@ class MainActivity : AppCompatActivity() {
     private var suppressSug = false
     private val httpOk = mutableSetOf<String>()
     private val upgradeAt = HashMap<String, Long>()
-    private val TRACKING = setOf(
-        "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "utm_id", "fbclid", "gclid", "dclid",
-        "msclkid", "mc_eid", "igshid", "yclid", "_hsenc", "_hsmi", "mkt_tok", "vero_id", "twclid", "ttclid"
-    )
     private var warnTab: Tab? = null
     private var warnUrl = ""
     private var tbSig = ""
@@ -528,17 +527,6 @@ class MainActivity : AppCompatActivity() {
         refreshUrlText()
     }
 
-    private fun stripTracking(u: String): String {
-        if (!u.startsWith("http") || !u.contains('?')) return u
-        return try {
-            val uri = Uri.parse(u)
-            val names = uri.queryParameterNames
-            if (names.none { it.lowercase() in TRACKING }) return u
-            val b = uri.buildUpon().clearQuery()
-            for (n in names) if (n.lowercase() !in TRACKING) for (v in uri.getQueryParameters(n)) b.appendQueryParameter(n, v)
-            b.build().toString()
-        } catch (e: Exception) { u }
-    }
 
     private fun clearSite() {
         val c = cur ?: return
@@ -923,34 +911,36 @@ class MainActivity : AppCompatActivity() {
     private fun showMenu(anchor: View, more: Boolean = false) {
         val t = cur
         val m = PopupMenu(this, anchor)
-        m.menu.add(0, 1, 0, "New tab")
-        m.menu.add(0, 2, 0, "New private tab")
+        m.menu.add(0, 1, 1, "New tab")
+        m.menu.add(0, 2, 2, "New private tab")
         val bm = t != null && t.url.isNotEmpty() && db.isBookmarked(t.url)
-        m.menu.add(0, 3, 0, if (bm) "Unpin / remove bookmark" else "Pin to speed dial \u2661")
-        m.menu.add(0, 4, 0, "Bookmarks")
-        m.menu.add(0, 5, 0, "History")
-        m.menu.add(0, 6, 0, "Downloads")
-        m.menu.add(0, 7, 0, "Desktop site").apply { isCheckable = true; isChecked = t?.desktop == true }
-        m.menu.add(0, 8, 0, "Share page")
-        m.menu.add(0, 10, 0, "Find in page")
-        m.menu.add(0, 11, 0, "Copy link")
-        m.menu.add(0, 12, 0, "Paste & go")
-        m.menu.add(0, 13, 0, "Reopen closed tab")
-        m.menu.add(0, 14, 0, "Night tint: " + arrayOf("off", "warm", "dark")[p.getInt("tint", 0)])
-        m.menu.add(0, 16, 0, "Save page as PDF")
-        m.menu.add(0, 17, 0, "Text size: " + (Cfg.ZOOMS[p.getInt("zoom", 1).coerceIn(0, Cfg.ZOOMS.size - 1)] * 100).toInt() + "%")
-        m.menu.add(0, 19, 0, "Screen shader: " + ScreenFx.NAMES[p.getInt("fx", 0).coerceIn(0, ScreenFx.NAMES.size - 1)])
-        m.menu.add(0, 18, 0, if (t?.pinned == true) "Unpin this tab" else "Pin this tab")
-        m.menu.add(0, 31, 0, "Clear this site's data")
-        if (LocalPlayer.active()) m.menu.add(0, 21, 0, "Player.exe: " + LocalPlayer.name)
-        m.menu.add(0, 23, 0, "Stream mode: " + (if (stream()) "ON" else "off"))
-        m.menu.add(0, 22, 0, "Extensions")
-        m.menu.add(0, 9, 0, "Settings")
-        m.menu.add(0, 20, 0, "Exit K-web")
+        m.menu.add(0, 3, 3, if (bm) "Unpin / remove bookmark" else "Pin to speed dial \u2661")
+        m.menu.add(0, 4, 4, "Bookmarks")
+        m.menu.add(0, 5, 5, "History")
+        m.menu.add(0, 6, 6, "Downloads")
+        m.menu.add(0, 7, 21, "Desktop site").apply { isCheckable = true; isChecked = t?.desktop == true }
+        m.menu.add(0, 8, 8, "Share page")
+        m.menu.add(0, 10, 7, "Find in page")
+        m.menu.add(0, 11, 41, "Copy link")
+        m.menu.add(0, 12, 42, "Paste & go")
+        m.menu.add(0, 13, 32, "Reopen closed tab")
+        m.menu.add(0, 14, 24, "Night tint: " + arrayOf("off", "warm", "dark")[p.getInt("tint", 0)])
+        m.menu.add(0, 16, 22, "Save page as PDF")
+        m.menu.add(0, 17, 23, "Text size: " + (Cfg.ZOOMS[p.getInt("zoom", 1).coerceIn(0, Cfg.ZOOMS.size - 1)] * 100).toInt() + "%")
+        m.menu.add(0, 19, 25, "Screen shader: " + ScreenFx.NAMES[p.getInt("fx", 0).coerceIn(0, ScreenFx.NAMES.size - 1)])
+        m.menu.add(0, 18, 31, if (t?.pinned == true) "Unpin this tab" else "Pin this tab")
+        m.menu.add(0, 31, 43, "Clear this site's data")
+        if (LocalPlayer.active()) m.menu.add(0, 21, 11, "Player.exe: " + LocalPlayer.name)
+        m.menu.add(0, 23, 9, "Stream mode: " + (if (stream()) "ON" else "off"))
+        m.menu.add(0, 22, 10, "Extensions")
+        m.menu.add(0, 9, 12, "Settings")
+        m.menu.add(0, 20, 51, "Exit K-web")
         // everyday items on the first page, the rest under "More"
         val mainIds = setOf(1, 2, 3, 4, 5, 6, 8, 9, 10, 21, 22, 23)
-        for (id in 1..31) if (m.menu.findItem(id) != null && (id in mainIds) == more) m.menu.removeItem(id)
-        if (!more) m.menu.add(0, 30, 0, "More \u2026")
+        for (id in 1..93) if (m.menu.findItem(id) != null && (id in mainIds) == more) m.menu.removeItem(id)
+        if (more) for ((id, ord, name) in listOf(Triple(90, 20, "Page"), Triple(91, 30, "Tabs"), Triple(92, 40, "Link & site"), Triple(93, 50, "K-web")))
+            m.menu.add(0, id, ord, "\u2014 $name \u2014").isEnabled = false
+        if (!more) m.menu.add(0, 30, 13, "More \u2026")
         m.setOnMenuItemClickListener {
             when (it.itemId) {
                 30 -> handler.post { showMenu(anchor, true) }
@@ -1495,10 +1485,6 @@ class MainActivity : AppCompatActivity() {
         tbClock.text = "\u2661 " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date())
     }
 
-    private fun isLocalHost(h: String) = h == "localhost" || h.endsWith(".local") || h.startsWith("127.") ||
-        h.startsWith("192.168.") || h.startsWith("10.") || Regex("^172\\.(1[6-9]|2\\d|3[01])\\.").containsMatchIn(h)
-
-    private fun hostOf(url: String): String = try { Uri.parse(url).host ?: "" } catch (e: Exception) { "" }
 
     private fun httpBlocked(url: String): Boolean {
         if (!p.getBoolean("https_only", true) || !url.startsWith("http://")) return false

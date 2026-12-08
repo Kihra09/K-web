@@ -1,5 +1,12 @@
 # K-web changelog (Tempo)
 
+## update23 - v1.22.0
+- Declutterer: Settings went from 9 cards to 6 (Kuu merged with KuuAI, Help + Legal + About became "About & Help"). Everyday options show; rare ones hide until you press "Show advanced options" in General.exe. Long texts are shorter. The menu's "More" page is now in short labelled groups (Page, Tabs, Link & site, K-web)
+- Declutterer: small web helpers moved out of the 1,400-line MainActivity into WebTools.kt
+- Kuu keeper: Kuu's words now appear word by word, and AI answers stream in live as the AI writes them (no more waiting for the whole reply). Offline and scripted answers type out too
+- Bug spotter: fixed a missing "+" that cut the last sentence of the privacy text
+- Tempo: version 1.22.0
+
 ## update22 - v1.21.0
 - Kuu keeper: fixed Kuu's AI timeouts: longer wait (2 minutes), one automatic retry when the network drops, and Gemini thinks less so it answers faster
 - Kuu keeper: the "AI problem" text is gone from the chat. A small red warning sign appears in Kuu's title bar instead; tap it to read the error, open AI.exe or hide it

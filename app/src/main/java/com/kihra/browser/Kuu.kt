@@ -196,15 +196,46 @@ class Kuu(
 
     // ---------- speaking ----------
 
-    fun say(m: Mood, text: String, quiet: Boolean = false) {
+    private var typer: Runnable? = null
+    private var partialShown = false
+
+    /** Her words appear one by one (typed = true), or all at once. */
+    fun say(m: Mood, text: String, quiet: Boolean = false, typed: Boolean = true) {
         if (!p.getBoolean("mascot", true)) return
-        say.text = text
+        typer?.let { handler.removeCallbacks(it) }
+        typer = null
         sayBox.scrollTo(0, 0)
         setMood(m)
         if (!quiet) sfx.chime()
         if (mini) pop(text)
         handler.removeCallbacks(revert)
+        if (typed && !mini && text.length > 14) {
+            val words = text.split(" ")
+            val step = Math.max(1, words.size / 40)
+            var i = 0
+            say.text = ""
+            val r = object : Runnable {
+                override fun run() {
+                    i = Math.min(words.size, i + step)
+                    say.text = words.subList(0, i).joinToString(" ")
+                    if (i < words.size) handler.postDelayed(this, 60) else typer = null
+                }
+            }
+            typer = r
+            handler.post(r)
+        } else say.text = text
         handler.postDelayed(revert, 5200)
+    }
+
+    /** Live text while an AI answer is still arriving. */
+    private fun showPartial(part: String) {
+        val clean = part.replace(Regex("\\[\\[[^\\]]*\\]\\]"), "").replace(Regex("\\[\\[[^\\]]*$"), "").trim()
+        if (clean.isEmpty()) return
+        partialShown = true
+        typer?.let { handler.removeCallbacks(it) }
+        typer = null
+        say.text = clean
+        handler.removeCallbacks(revert)
     }
 
     /** Speech for the minimised window: a floating bubble, so the window itself never changes size. */
@@ -329,12 +360,13 @@ class Kuu(
         val level = KuuBrain.level(p.getInt("kuu_pets", 0))
         if (KuuAi.enabled(act)) {
             thinking = true
+            partialShown = false
             say(Mood.HAPPY, "...", true)
-            KuuAi.ask(act, text, stats(), level) { r ->
+            KuuAi.ask(act, text, stats(), level, { part -> act.runOnUiThread { showPartial(part) } }) { r ->
                 act.runOnUiThread {
                     thinking = false
                     if (r != null) {
-                        say(r.mood, r.text)
+                        say(r.mood, r.text, typed = !partialShown)
                         if (r.mood == Mood.BLUSH) heart()
                         r.action?.let { doAction(it) }
                         refreshWarn()

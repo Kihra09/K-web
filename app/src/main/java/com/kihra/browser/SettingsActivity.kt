@@ -108,10 +108,11 @@ class SettingsActivity : AppCompatActivity() {
         })
 
         // ---- General ----
+        val adv = p.getBoolean("adv_settings", false)
         val general = card(col, "General.exe", true)
         sw(general, "Address bar at bottom", "bar_bottom", false)
         sw(general, "Keep screen on", "keep_on", false)
-        sw(general, "Show only the site name in the address bar", "host_only", false)
+        if (adv) sw(general, "Show only the site name in the address bar", "host_only", false)
         sw(general, "8-bit tap sounds", "sfx", false)
         sw(general, "Show Kuu.exe (mascot window)", "mascot", true)
         sw(general, "Download over Wi-Fi only", "dl_wifi", false)
@@ -145,6 +146,7 @@ class SettingsActivity : AppCompatActivity() {
                 .setNegativeButton("Cancel", null).show()
         }
         pxBtn(general, "Extensions (Extensions.exe)", CYAN) { startActivity(Intent(this, ExtensionsActivity::class.java)) }
+        if (adv) {
         pxBtn(general, "Pull to refresh") {
             val opts = arrayOf("Off", "Top edge only (default)", "Anywhere on the page")
             AlertDialog.Builder(this).setTitle("Pull to refresh \u2661")
@@ -159,27 +161,27 @@ class SettingsActivity : AppCompatActivity() {
             try { GeckoHolder.get(this, p.getBoolean("adblock", true)).settings.setFontSizeFactor(Cfg.ZOOMS[n]) } catch (e: Exception) { }
             toast("Text size: " + (Cfg.ZOOMS[n] * 100).toInt() + "%")
         }
-        pxBtn(general, "Set K-web as default browser") {
-            startActivity(Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+        }
+        // ---- Privacy ----
+        pxBtn(general, if (adv) "Hide advanced options" else "Show advanced options", CYAN) {
+            p.edit().putBoolean("adv_settings", !adv).apply()
+            recreate()
         }
 
-        // ---- Privacy ----
         val privacy = card(col, "Privacy.exe")
         sw(privacy, "Upgrade http sites to https automatically", "https_upgrade", true)
-        sw(privacy, "HTTPS-only mode (warn before opening http sites)", "https_only", true)
+        if (adv) sw(privacy, "HTTPS-only mode (warn before opening http sites)", "https_only", true)
         sw(privacy, "Remove tracking bits from links (utm_, fbclid, gclid...)", "strip_params", true)
         sw(privacy, "Block pop-ups", "popups", true)
         sw(privacy, "Stream mode (hide tab names, addresses and history)", "stream_mode", false)
         sw(privacy, "Ad & tracker blocking", "adblock", true, "Restart the app to apply")
-        sw(privacy, "Clear history when app closes", "clear_exit", false)
+        if (adv) sw(privacy, "Clear history when app closes", "clear_exit", false)
         privacy.addView(TextView(this).apply {
-            text = "K-web keeps your history, bookmarks and settings only on this phone. " +
-                "No accounts, no analytics, nothing is sent to us. Private tabs save no history. " +
-                "Camera, microphone and location are only used when a site asks and you tap Allow. " +
-                "K-web doesn't store passwords itself; it uses your phone's autofill service."
-            textSize = 14f; setTextColor(SOFT); setPadding(0, dp(6), 0, dp(4))
+            text = "Everything stays on this phone: no accounts, no analytics."
+            textSize = 13f; setTextColor(SOFT); setPadding(0, dp(6), 0, dp(4))
         })
         pxBtn(privacy, "Clear history now") { Db(this).clear("history"); toast("History cleared") }
+        if (adv) {
         pxBtn(privacy, "Clear cookies & site data") {
             try {
                 GeckoHolder.get(this, p.getBoolean("adblock", true))
@@ -191,6 +193,7 @@ class SettingsActivity : AppCompatActivity() {
         pxBtn(privacy, "Passwords & autofill (your phone's service)") { openAutofillSettings() }
         pxBtn(privacy, "App permissions (Android settings)") {
             startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+        }
         }
 
         // ---- Bookmarks ----
@@ -207,6 +210,7 @@ class SettingsActivity : AppCompatActivity() {
                 }
                 .setNegativeButton("Cancel", null).show()
         }
+        if (adv) {
         pxBtn(themes, "Shader strength (tap to change)") {
             val bar = SeekBar(this).apply {
                 max = 100; progress = p.getInt("fx_level", 60)
@@ -217,6 +221,7 @@ class SettingsActivity : AppCompatActivity() {
                 .setPositiveButton("Save") { _, _ -> p.edit().putInt("fx_level", bar.progress).apply(); toast("Saved \u2661") }
                 .setNegativeButton("Cancel", null).show()
         }
+        }
         label(themes, "One-tap looks")
         for (pr in presets) {
             pxBtn(themes, pr.name, pr.bar, pr.ink) {
@@ -225,12 +230,15 @@ class SettingsActivity : AppCompatActivity() {
                 toast("${pr.name} applied")
             }
         }
+        if (adv) {
         label(themes, "Make your own")
         pxBtn(themes, "Toolbar color") { pickColor("c_bar", Cfg.D_BAR, "Toolbar color") }
         pxBtn(themes, "Text & icon color") { pickColor("c_text", Cfg.D_TEXT, "Text & icon color") }
         pxBtn(themes, "Accent color") { pickColor("c_accent", Cfg.D_ACC, "Accent color") }
         pxBtn(themes, "Start page color") { pickColor("c_bg", Cfg.D_BG, "Start page color") }
+        }
         pxBtn(themes, "Set background image / GIF", CYAN) { bgPicker.launch("image/*") }
+        if (adv) {
         pxBtn(themes, "Back to the vaporwave background") {
             File(filesDir, "theme_bg").delete(); toast("Background reset")
         }
@@ -238,9 +246,10 @@ class SettingsActivity : AppCompatActivity() {
             p.edit().remove("c_bar").remove("c_text").remove("c_accent").remove("c_bg").apply()
             File(filesDir, "theme_bg").delete(); toast("Theme reset")
         }
+        }
 
         // ---- Kuu AI ----
-        val ai = card(col, "KuuAI.exe")
+        val ai = card(col, "Kuu.exe")
         ai.addView(TextView(this).apply {
             text = "Let Kuu really talk with you, with her own saved personality and memory. You bring your own API key. " +
                 "Works with Gemini, Grok, Groq, OpenRouter, OpenAI, Claude, DeepSeek, Mistral or your own computer. Free: Gemini, Groq and some OpenRouter models. Your messages go to the AI you pick (never to K-web). Her chat and memories stay on this phone."
@@ -277,6 +286,7 @@ class SettingsActivity : AppCompatActivity() {
             toast("Asking Kuu...")
             KuuAi.test(this) { ok, msg -> runOnUiThread { toast(if (ok) "Kuu says: $msg" else "Failed: $msg") } }
         }
+        if (adv) {
         pxBtn(ai, "Kuu's personality (edit)") {
             askText("Kuu's personality", KuuAi.persona(this), true, false) { v -> p.edit().putString("kuu_persona", v).apply(); toast("Saved \u2661") }
         }
@@ -290,9 +300,10 @@ class SettingsActivity : AppCompatActivity() {
         }
         pxBtn(ai, "Forget our chat") { KuuMemory.clearChat(this); toast("Chat forgotten") }
         sw(ai, "Let Kuu see the title of the page I'm on", "kuu_see_page", false)
+        }
 
         // ---- Help ----
-        val help = card(col, "Help.exe")
+        val help = card(col, "About & Help")
         pxBtn(help, "Share last crash report") { if (!KwebApp.share(this)) toast("No crash report saved \u2661") }
         pxBtn(help, "How do I add the search widget?") {
             AlertDialog.Builder(this).setTitle("Home-screen widget")
@@ -301,25 +312,15 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         // ---- Mascot ----
-        val mascot = card(col, "Kuu.exe")
-        mascot.addView(ImageView(this).apply {
-            setImageResource(R.drawable.mascot_happy)
-            (drawable as? BitmapDrawable)?.isFilterBitmap = false
-            layoutParams = LinearLayout.LayoutParams(dp(96), dp(96)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(6) }
-        })
-        mascot.addView(TextView(this).apply {
-            text = "Meet Kuu, a marshmallow bunny with a headset. Drag her by the title bar, tap her to pet her, " +
-                "and press the pencil to chat. She cheers when you block trackers or change looks, " +
-                "and she gets VERY angry if you open too many tabs. This switch is the only way to remove her: General.exe > Show Kuu.exe."
-            textSize = 14f; setTextColor(INK); setPadding(0, dp(6), 0, 0)
-        })
-
+        val mascot = ai
+        if (adv) {
         pxBtn(mascot, "Put Kuu back in her corner") {
             p.edit().remove("kuu_fx").remove("kuu_fy").apply(); toast("Kuu moved back \u2661")
         }
+        }
 
         // ---- Legal ----
-        val legal = card(col, "Legal.exe")
+        val legal = help
         legal.addView(TextView(this).apply {
             text = "Open source used in K-web:\n" +
                 "\u2022 GeckoView, Mozilla (MPL 2.0)\n" +
@@ -333,7 +334,11 @@ class SettingsActivity : AppCompatActivity() {
         })
 
         // ---- About ----
-        val about = card(col, "About.exe")
+        val about = help
+        pxBtn(about, "Set K-web as default browser") {
+            startActivity(Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+        }
+
         val ver = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "" }
         about.addView(TextView(this).apply {
             text = "K-web v$ver\nmade with \u2661 by Kihra\nVex \u00B7 Glitch \u00B7 Pixel \u00B7 Tempo"
