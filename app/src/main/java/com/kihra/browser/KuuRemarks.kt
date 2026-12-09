@@ -54,6 +54,18 @@ object KuuRemarks {
         return s
     }
 
+    /** A tiny hand-written hello, once a day. */
+    fun dailyNote(): String {
+        val h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        val l = when {
+            h in 5..11 -> listOf("good morning! \u2661 new day, new tabs~", "morning!! did you drink water yet?", "rise and shine, bun style \u2661")
+            h in 12..16 -> listOf("afternoon check-in: stretch your shoulders~", "halfway through the day! you're doing great \u2661")
+            h in 17..21 -> listOf("good evening \u2661 cozy browsing time?", "you made it through the day! proud of you \u2661")
+            else -> listOf("it's late... don't stay up too long, okay? \u2661", "sleepy bun says: one more video and then bed \u2661")
+        }
+        return pick(l)
+    }
+
     fun mood(cat: String): Mood = (SETS[cat] ?: SETS.getValue("other")).mood
     fun line(cat: String): String = pick((SETS[cat] ?: SETS.getValue("other")).lines)
     fun watching(title: String): String = pick(WATCHING).replace("{t}", title.take(40))

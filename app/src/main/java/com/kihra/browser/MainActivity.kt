@@ -1261,6 +1261,12 @@ class MainActivity : AppCompatActivity() {
             handler.postDelayed({ if (!isFinishing) { showWhatsNew(); kuu.say(Mood.PARTY, "new update! \u2661") } }, 1800)
         }
         p.edit().putString("last_ver", ver).apply()
+        if (last == null && !p.getBoolean("setup_done", false)) handler.postDelayed({ if (!isFinishing) firstRunSetup() }, 2500)
+        val day = java.util.Calendar.getInstance().let { it.get(java.util.Calendar.YEAR) * 1000 + it.get(java.util.Calendar.DAY_OF_YEAR) }
+        if (last != null && p.getInt("note_day", 0) != day) {
+            p.edit().putInt("note_day", day).apply()
+            if (kuuChat() > 0) handler.postDelayed({ if (!isFinishing) kuu.say(Mood.HAPPY, KuuRemarks.dailyNote()) }, 5000)
+        }
         val cal = Calendar.getInstance()
         val hour = cal.get(Calendar.HOUR_OF_DAY)
         val today = cal.get(Calendar.DAY_OF_YEAR).toString()
@@ -1282,6 +1288,28 @@ class MainActivity : AppCompatActivity() {
                 "tip: streaming? menu > Stream mode hides your tab names and addresses \u2661"
             ).forEachIndexed { i, t -> handler.postDelayed({ if (!isFinishing) kuu.say(Mood.SPARKLE, t) }, 9000L + i * 8000L) }
         }
+    }
+
+    /** Two quick questions the very first time K-web opens. */
+    private fun firstRunSetup() {
+        p.edit().putBoolean("setup_done", true).apply()
+        val names = Cfg.engines.keys.toList()
+        AlertDialog.Builder(this).setTitle("Welcome! Pick your search engine \u2661")
+            .setSingleChoiceItems(names.toTypedArray(), names.indexOf(p.getString("engine", "DuckDuckGo")).coerceAtLeast(0)) { d, i ->
+                p.edit().putString("engine", names[i]).apply()
+                d.dismiss()
+                firstRunKuu()
+            }.setCancelable(false).show()
+    }
+
+    private fun firstRunKuu() {
+        val opts = arrayOf("Quiet (only when I talk to her)", "Normal", "Chatty")
+        AlertDialog.Builder(this).setTitle("How chatty should Kuu be?")
+            .setSingleChoiceItems(opts, 1) { d, i ->
+                p.edit().putInt("kuu_chat_level", i).apply()
+                d.dismiss()
+                kuu.say(Mood.PARTY, "all set! enjoy K-web \u2661")
+            }.setCancelable(false).show()
     }
 
     private fun maybeAskDefault() {

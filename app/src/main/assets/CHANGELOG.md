@@ -1,5 +1,12 @@
 # K-web changelog (Tempo)
 
+## update27 - v1.26.0 (includes 24, 25, 26)
+- Declutterer: Settings is down to 5 cards (the Bookmarks card moved into General's advanced options); the "Show Kuu" switch moved into the Kuu card; the duplicate "Test Kuu's AI" button is gone (Test lives in AI.exe)
+- Normal user: a quick two-question welcome on the very first start (search engine, how chatty Kuu should be)
+- Bug spotter: new "Check-up" button (About & Help) checks internet, notifications, battery saver and app installs, and opens the app settings to fix them
+- Kuu keeper: a tiny hand-written hello from Kuu once a day, matched to the time of day (skipped when she is on "quiet")
+- Tempo: version 1.26.0
+
 ## update26 - v1.25.0 (includes updates 24 and 25)
 - Declutterer: the menu is shorter. "Library" holds Bookmarks, History and Downloads; "Quick settings" holds the everyday switches; "This site" holds desktop mode, Kuu mute, clear site data and site permissions; "Recently closed" and "Close other tabs" sit under Tabs in More
 - UI/UX designer: swipe a tab card sideways to close it; swipe the address bar sideways to switch tabs; a play/pause button on tab cards that have media

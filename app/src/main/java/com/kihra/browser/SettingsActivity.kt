@@ -114,7 +114,6 @@ class SettingsActivity : AppCompatActivity() {
         sw(general, "Keep screen on", "keep_on", false)
         if (adv) sw(general, "Show only the site name in the address bar", "host_only", false)
         sw(general, "8-bit tap sounds", "sfx", false)
-        sw(general, "Show Kuu.exe (mascot window)", "mascot", true)
         sw(general, "Download over Wi-Fi only", "dl_wifi", false)
         label(general, "Search engine")
         val names = Cfg.engines.keys.toList()
@@ -199,9 +198,10 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         // ---- Bookmarks ----
-        val data = card(col, "Bookmarks.exe")
-        pxBtn(data, "Export bookmarks to Downloads") { exportBookmarks() }
-        pxBtn(data, "Import bookmarks (Chrome/Firefox HTML or text)") { importPicker.launch("*/*") }
+        if (adv) {
+            pxBtn(general, "Export bookmarks to Downloads") { exportBookmarks() }
+            pxBtn(general, "Import bookmarks (Chrome/Firefox HTML or text)") { importPicker.launch("*/*") }
+        }
 
         // ---- Themes ----
         val themes = card(col, "Themes.exe")
@@ -252,6 +252,7 @@ class SettingsActivity : AppCompatActivity() {
 
         // ---- Kuu AI ----
         val ai = card(col, "Kuu.exe")
+        sw(ai, "Show Kuu.exe (mascot window)", "mascot", true)
         val chatNames = arrayOf("quiet (only when I talk to her)", "normal", "chatty")
         var chatBtn: Button? = null
         chatBtn = pxBtn(ai, "Kuu comments: " + chatNames[p.getInt("kuu_chat_level", 1).coerceIn(0, 2)]) {
@@ -295,10 +296,6 @@ class SettingsActivity : AppCompatActivity() {
             }
         })
         pxBtn(ai, "AI list & API keys (AI.exe)", CYAN) { startActivity(Intent(this, AiActivity::class.java)) }
-        pxBtn(ai, "Test Kuu's AI") {
-            toast("Asking Kuu...")
-            KuuAi.test(this) { ok, msg -> runOnUiThread { toast(if (ok) "Kuu says: $msg" else "Failed: $msg") } }
-        }
         if (adv) {
         pxBtn(ai, "Kuu's personality (edit)") {
             askText("Kuu's personality", KuuAi.persona(this), true, false) { v -> p.edit().putString("kuu_persona", v).apply(); toast("Saved \u2661") }
@@ -357,6 +354,7 @@ class SettingsActivity : AppCompatActivity() {
             text = "K-web v$ver\nmade with \u2661 by Kihra\nVex \u00B7 Glitch \u00B7 Pixel \u00B7 Tempo"
             textSize = 15f; setTextColor(INK); setPadding(0, dp(6), 0, 0)
         })
+        pxBtn(about, "Check-up: permissions and battery") { selfTest() }
         pxBtn(about, "Report a problem (shares details)") { reportProblem() }
         pxBtn(about, "What's new in this version") {
             AlertDialog.Builder(this).setTitle("What's new \u2661").setMessage(Cfg.whatsNew(this).ifEmpty { "Nothing yet \u2661" })
@@ -417,6 +415,22 @@ class SettingsActivity : AppCompatActivity() {
             toast("Restored \u2661")
             recreate()
         } catch (e: Exception) { toast("That file didn't work: " + (e.message ?: "unknown")) }
+    }
+
+    private fun selfTest() {
+        val ok = "\u2713 "
+        val no = "\u2717 "
+        val notif = androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()
+        val battery = getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+        val install = packageManager.canRequestPackageInstalls()
+        val net = getSystemService(android.net.ConnectivityManager::class.java).activeNetwork != null
+        val msg = (if (net) ok else no) + "Internet\n" + (if (notif) ok else no) + "Notifications (downloads, media controls, reminders)\n" +
+            (if (battery) ok else no) + "Battery saver will not stop background music\n" + (if (install) ok else no) + "Installing apps from downloads"
+        AlertDialog.Builder(this).setTitle("Check-up \u2661").setMessage(msg)
+            .setPositiveButton("Open app settings") { _, _ ->
+                startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName")))
+            }
+            .setNegativeButton("Close", null).show()
     }
 
     private fun reportProblem() {
