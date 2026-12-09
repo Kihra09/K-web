@@ -40,7 +40,7 @@ object Cfg {
     fun whatsNew(ctx: Context): String = try {
         val t = ctx.assets.open("CHANGELOG.md").bufferedReader().use { it.readText() }
         val parts = t.split(Regex("(?m)^## "))
-        if (parts.size > 1) parts[1].trim() else t.trim()
+        if (parts.size > 1) parts[1].trim().lines().take(5).joinToString("\n") else t.trim()
     } catch (e: Exception) { "" }
 
     fun prefs(c: Context): SharedPreferences = c.getSharedPreferences("kihra", Context.MODE_PRIVATE)

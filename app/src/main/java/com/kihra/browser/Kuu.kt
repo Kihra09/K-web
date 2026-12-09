@@ -131,13 +131,13 @@ class Kuu(
     }
 
     private fun buildChips() {
-        for (s in listOf("hi", "how are you?", "tell me a joke", "I'm bored", "shh on this site", "help")) {
+        for (s in listOf("how are you?", "tell me a joke", "play a game", "ask about my clipboard", "shh on this site", "help")) {
             val c = TextView(act).apply {
                 text = s; textSize = 12f
                 setPadding(px(8), px(5), px(8), px(5))
             }
             styleChip(c)
-            c.setOnClickListener { input.setText(s); submit() }
+            c.setOnClickListener { if (s == "ask about my clipboard") clipAsk() else { input.setText(s); submit() } }
             val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             lp.marginEnd = px(5)
             chips.addView(c, lp)
@@ -370,10 +370,33 @@ class Kuu(
 
     private var thinking = false
 
+    private fun clipAsk() {
+        val cm = act.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        val clip = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(act)?.toString()?.trim() ?: ""
+        if (!KuuAi.enabled(act)) { say(Mood.SAD, "turn on my AI in Settings > Kuu and i can read what you copied \u2661"); return }
+        if (clip.isEmpty()) { say(Mood.SAD, "your clipboard is empty... copy some text first \u2661"); return }
+        android.app.AlertDialog.Builder(act).setTitle("About what you copied")
+            .setItems(arrayOf("Explain it", "Translate to English", "Summarize it")) { _, i ->
+                val verb = arrayOf("Explain this simply", "Translate this to English", "Summarize this in one or two sentences")[i]
+                submitText("$verb: " + clip.take(1500))
+            }.setNegativeButton("Cancel", null).show()
+    }
+
     private fun submit() {
         val text = input.text.toString().trim()
         if (text.isEmpty() || thinking) return
         input.setText("")
+        submitText(text)
+    }
+
+    private fun submitText(text: String) {
+        if (thinking) return
+        KuuTools.parseReminder(text)?.let { (ms, what) ->
+            KuuTools.schedule(act, ms, what)
+            say(Mood.HAPPY, "okie! i'll remind you in " + KuuTools.human(ms) + ": " + what + " \u2661")
+            return
+        }
+        KuuTools.gameReply(text)?.let { say(it.mood, it.text); return }
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         val level = KuuBrain.level(p.getInt("kuu_pets", 0))
         if (KuuAi.enabled(act)) {

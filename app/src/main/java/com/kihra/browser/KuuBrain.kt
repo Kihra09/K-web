@@ -149,7 +149,7 @@ object KuuBrain {
 
         if (w("help") || has("what can you do", "commands", "what do you do"))
             return Reply(Mood.SPARKLE,
-                "i can chat, tell jokes, say the time, count your blocked trackers and tabs, and do things: " +
+                "i can chat, tell jokes, play games, set reminders (say 'remind me in 10 minutes to stretch'), say the time, count your blocked trackers and tabs, and do things: " +
                     "try 'new tab', 'private tab', 'night tint', 'downloads', 'settings', 'bookmark', or 'i'm bored'. " +
                     "and you can pet me!")
 

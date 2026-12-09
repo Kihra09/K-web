@@ -130,6 +130,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tbClock: TextView
     private lateinit var tbUndo: TextView
     private class ClosedTab(val url: String, val idx: Int, val pinned: Boolean, val priv: Boolean)
+    private class QAct(val label: String, val run: () -> Unit)
     private var undoTab: ClosedTab? = null
     private val undoHide = Runnable { hideUndo() }
     private lateinit var urlBox: LinearLayout
@@ -152,6 +153,7 @@ class MainActivity : AppCompatActivity() {
     private var suppressSug = false
     private val httpOk = mutableSetOf<String>()
     private var lastRemarkAt = 0L
+    private var batteryWarned = false
     private var lastRemarkHost = ""
     private var lastMediaKey = ""
     private var lastMediaAt = 0L
@@ -163,7 +165,7 @@ class MainActivity : AppCompatActivity() {
     private var warnUrl = ""
     private var tbSig = ""
     private val clockTick = object : Runnable {
-        override fun run() { updateClock(); kuuBreakCheck(); handler.postDelayed(this, 20000) }
+        override fun run() { updateClock(); kuuBreakCheck(); kuuBatteryCheck(); handler.postDelayed(this, 20000) }
     }
     private var blocked = 0
     private val roleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
@@ -280,7 +282,7 @@ class MainActivity : AppCompatActivity() {
             pullHint.alpha = f.coerceAtMost(1f)
             pullHint.translationY = f.coerceAtMost(1f) * px(44) - px(30)
         }
-        pullFrame.mode = { p.getInt("pull_mode", 1) }
+        pullFrame.mode = { if (p.getBoolean("game_mode", false)) 0 else p.getInt("pull_mode", 1) }
         pullFrame.lastScroll = { cur?.lastScrollMs ?: 0L }
         pullFrame.onRefresh = { cur?.session?.reload(); sfx.pop() }
         findField = findViewById(R.id.findField)
@@ -400,6 +402,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        applyGame()
         val nowMs = SystemClock.uptimeMillis()
         if (nowMs - lastPauseAt > 10 * 60_000L) { sessionStart = nowMs; nextBreakMin = 60L }
         refreshUi()
@@ -921,39 +924,44 @@ class MainActivity : AppCompatActivity() {
 
     private fun showTabs() { sfx.blip(); tabsPanel.open() }
 
-    private fun showMenu(anchor: View, more: Boolean = false) {
+    private fun showMenu(anchor: View, more: Boolean = false, lib: Boolean = false) {
         val t = cur
         val m = PopupMenu(this, anchor)
         m.menu.add(0, 1, 1, "New tab")
         m.menu.add(0, 2, 2, "New private tab")
         val bm = t != null && t.url.isNotEmpty() && db.isBookmarked(t.url)
         m.menu.add(0, 3, 3, if (bm) "Unpin / remove bookmark" else "Pin to speed dial \u2661")
+        m.menu.add(0, 33, 4, "Library \u2026")
         m.menu.add(0, 4, 4, "Bookmarks")
         m.menu.add(0, 5, 5, "History")
         m.menu.add(0, 6, 6, "Downloads")
-        m.menu.add(0, 7, 21, "Desktop site").apply { isCheckable = true; isChecked = t?.desktop == true }
         m.menu.add(0, 8, 8, "Share page")
         m.menu.add(0, 10, 7, "Find in page")
         m.menu.add(0, 11, 41, "Copy link")
         m.menu.add(0, 12, 42, "Paste & go")
-        m.menu.add(0, 13, 32, "Reopen closed tab")
+        m.menu.add(0, 13, 32, "Recently closed \u2026")
+        m.menu.add(0, 32, 33, "Close other tabs")
         m.menu.add(0, 14, 24, "Night tint: " + arrayOf("off", "warm", "dark")[p.getInt("tint", 0)])
         m.menu.add(0, 16, 22, "Save page as PDF")
         m.menu.add(0, 17, 23, "Text size: " + (Cfg.ZOOMS[p.getInt("zoom", 1).coerceIn(0, Cfg.ZOOMS.size - 1)] * 100).toInt() + "%")
         m.menu.add(0, 19, 25, "Screen shader: " + ScreenFx.NAMES[p.getInt("fx", 0).coerceIn(0, ScreenFx.NAMES.size - 1)])
         m.menu.add(0, 18, 31, if (t?.pinned == true) "Unpin this tab" else "Pin this tab")
-        m.menu.add(0, 31, 43, "Clear this site's data")
+        m.menu.add(0, 31, 43, "This site \u2026")
         if (LocalPlayer.active()) m.menu.add(0, 21, 11, "Player.exe: " + LocalPlayer.name)
-        m.menu.add(0, 23, 9, "Stream mode: " + (if (stream()) "ON" else "off"))
+        m.menu.add(0, 23, 9, "Quick settings \u2026")
         m.menu.add(0, 22, 10, "Extensions")
         m.menu.add(0, 9, 12, "Settings")
         m.menu.add(0, 20, 51, "Exit K-web")
         // everyday items on the first page, the rest under "More"
-        val mainIds = setOf(1, 2, 3, 4, 5, 6, 8, 9, 10, 21, 22, 23)
-        for (id in 1..93) if (m.menu.findItem(id) != null && (id in mainIds) == more) m.menu.removeItem(id)
+        val mainIds = setOf(1, 2, 3, 33, 8, 9, 10, 21, 22, 23)
+        val libIds = setOf(4, 5, 6)
+        for (id in 1..93) if (m.menu.findItem(id) != null) {
+            val keep = if (lib) id in libIds else if (more) id !in mainIds && id !in libIds else id in mainIds
+            if (!keep) m.menu.removeItem(id)
+        }
         if (more) for ((id, ord, name) in listOf(Triple(90, 20, "Page"), Triple(91, 30, "Tabs"), Triple(92, 40, "Link & site"), Triple(93, 50, "K-web")))
             m.menu.add(0, id, ord, "\u2014 $name \u2014").isEnabled = false
-        if (!more) m.menu.add(0, 30, 13, "More \u2026")
+        if (!more && !lib) m.menu.add(0, 30, 13, "More \u2026")
         m.setOnMenuItemClickListener {
             when (it.itemId) {
                 30 -> handler.post { showMenu(anchor, true) }
@@ -963,13 +971,14 @@ class MainActivity : AppCompatActivity() {
                 4 -> listLauncher.launch(Intent(this, ListScreenActivity::class.java).putExtra("kind", "bookmarks"))
                 5 -> listLauncher.launch(Intent(this, ListScreenActivity::class.java).putExtra("kind", "history"))
                 6 -> listLauncher.launch(Intent(this, DownloadsActivity::class.java))
-                7 -> cur?.let { c -> toggleDesktop(c) }
                 8 -> cur?.takeIf { c -> c.url.isNotEmpty() }?.let { c -> share(c.url) }
                 9 -> startActivity(Intent(this, SettingsActivity::class.java))
                 10 -> openFind()
                 11 -> cur?.takeIf { c -> c.url.isNotEmpty() }?.let { c -> copy(c.url) }
                 12 -> pasteAndGo()
-                13 -> closed.removeLastOrNull()?.let { u -> newTab(false, u) } ?: toast("No closed tabs")
+                13 -> showRecentlyClosed()
+                32 -> closeOthers()
+                33 -> handler.post { showMenu(anchor, false, true) }
                 14 -> cycleTint()
                 16 -> savePdf()
                 17 -> cycleZoom()
@@ -978,8 +987,8 @@ class MainActivity : AppCompatActivity() {
                 20 -> exitApp()
                 21 -> openPlayer()
                 22 -> startActivity(Intent(this, ExtensionsActivity::class.java))
-                23 -> toggleStream()
-                31 -> clearSite()
+                23 -> showQuick()
+                31 -> showSite()
             }
             true
         }
@@ -1041,6 +1050,92 @@ class MainActivity : AppCompatActivity() {
     // ---------- mascot, tint, scanlines, swipe, default browser ----------
 
     private fun mascotSay(mood: Mood, text: String) { kuu.say(mood, text) }
+
+    // ---------- quick settings, site sheet, tabs helpers ----------
+    private fun chatName() = listOf("quiet", "normal", "chatty")[kuuChat().coerceIn(0, 2)]
+    private fun cycleChat() { p.edit().putInt("kuu_chat_level", (kuuChat() + 1) % 3).apply() }
+    private fun sleepName(): String { val mm = MediaHub.sleepLeftMin(); return if (mm > 0) "in $mm min" else "off" }
+    private fun cycleSleep() { val mm = MediaHub.sleepLeftMin(); MediaHub.sleepIn(this, if (mm == 0) 15 else if (mm <= 15) 30 else if (mm <= 30) 60 else 0) }
+
+    private fun applyGame() {
+        val on = p.getBoolean("game_mode", false)
+        requestedOrientation = if (on) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else if (!p.getBoolean("keep_on", false)) window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    private fun toggleGame() {
+        p.edit().putBoolean("game_mode", !p.getBoolean("game_mode", false)).apply()
+        applyGame()
+        toast(if (p.getBoolean("game_mode", false)) "Game mode ON: landscape, no pull-to-refresh, screen stays on" else "Game mode off")
+    }
+
+    private fun showQuick() {
+        val on = { b: Boolean -> if (b) "\u2713 " else "\u25CB " }
+        val items = listOf(
+            QAct(on(stream()) + "Stream mode (hide tab names)") { toggleStream() },
+            QAct(on(p.getBoolean("game_mode", false)) + "Game mode (landscape, no pull-to-refresh)") { toggleGame() },
+            QAct(on(p.getBoolean("popups", true)) + "Block pop-ups") { p.edit().putBoolean("popups", !p.getBoolean("popups", true)).apply() },
+            QAct("Night tint (tap to change)") { cycleTint() },
+            QAct("Kuu comments: " + chatName()) { cycleChat() },
+            QAct("Sleep timer for media: " + sleepName()) { cycleSleep() }
+        )
+        AlertDialog.Builder(this).setTitle("Quick settings \u2661")
+            .setItems(items.map { it.label }.toTypedArray()) { _, i -> items[i].run(); handler.post { showQuick() } }
+            .setNegativeButton("Close", null).show()
+    }
+
+    private fun showSite() {
+        val t = cur ?: return
+        val h = hostOf(t.url)
+        if (h.isEmpty()) { toast("Open a website first"); return }
+        val muted = (p.getStringSet("kuu_muted", emptySet()) ?: emptySet()).contains(h)
+        val items = listOf(
+            QAct(if (t.desktop) "Desktop site: ON (tap for mobile)" else "Desktop site: off (tap for desktop)") { toggleDesktop(t) },
+            QAct(if (muted) "Kuu comments here: muted (tap to unmute)" else "Kuu comments here: on (tap to mute)") {
+                val set = (p.getStringSet("kuu_muted", emptySet()) ?: emptySet()).toMutableSet()
+                if (muted) set.remove(h) else set.add(h)
+                p.edit().putStringSet("kuu_muted", set).apply()
+            },
+            QAct("Clear cookies and data for this site") { clearSite() },
+            QAct("Site permissions (camera, location...)") { startActivity(Intent(this, SitesActivity::class.java)) }
+        )
+        AlertDialog.Builder(this).setTitle(if (stream()) "This site" else h)
+            .setItems(items.map { it.label }.toTypedArray()) { _, i -> items[i].run() }
+            .setNegativeButton("Close", null).show()
+    }
+
+    private fun showRecentlyClosed() {
+        val list = closed.toList().asReversed().take(10)
+        if (list.isEmpty()) { toast("No closed tabs"); return }
+        val labels = list.mapIndexed { i, u -> if (stream()) "closed tab " + (i + 1) else u.removePrefix("https://").removePrefix("http://").take(45) }
+        AlertDialog.Builder(this).setTitle("Recently closed")
+            .setItems(labels.toTypedArray()) { _, i -> closed.remove(list[i]); newTab(false, list[i]) }
+            .setNegativeButton("Close", null).show()
+    }
+
+    private fun closeOthers() {
+        val others = tabs.filter { it !== cur && !it.pinned }
+        if (others.isEmpty()) { toast("No other tabs to close"); return }
+        AlertDialog.Builder(this).setTitle("Close " + others.size + " other tabs?").setMessage("Pinned tabs stay.")
+            .setPositiveButton("Close them") { _, _ -> others.forEach { closeTab(it) } }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    private fun kuuBatteryCheck() {
+        val i = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return
+        val lvl = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1)
+        val scale = i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100)
+        if (lvl < 0 || scale <= 0) return
+        val pct = lvl * 100 / scale
+        val st = i.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1)
+        val charging = st == android.os.BatteryManager.BATTERY_STATUS_CHARGING || st == android.os.BatteryManager.BATTERY_STATUS_FULL
+        if (pct <= 15 && !charging && !batteryWarned && kuuChat() > 0 && p.getBoolean("mascot", true)) {
+            batteryWarned = true
+            kuu.say(Mood.SAD, "plug me in~ only $pct% left \u2661")
+        } else if (charging || pct > 25) batteryWarned = false
+    }
 
     // ---------- Kuu notices what you do (never in private tabs or stream mode) ----------
     private fun kuuChat() = p.getInt("kuu_chat_level", 1)
@@ -1319,6 +1414,17 @@ class MainActivity : AppCompatActivity() {
         tbStart.setOnClickListener { goHome() }
         tbStart.setOnLongClickListener { showMenu(tbStart); true }
         tbUndo.setOnClickListener { undoClose() }
+        // swipe the address bar sideways to switch tabs
+        val barGd = android.view.GestureDetector(this, object : android.view.GestureDetector.SimpleOnGestureListener() {
+            override fun onFling(e1: android.view.MotionEvent?, e2: android.view.MotionEvent, vx: Float, vy: Float): Boolean {
+                if (urlField.hasFocus() || Math.abs(vx) < 1500f || Math.abs(vx) < Math.abs(vy) * 2) return false
+                val c = cur ?: return false
+                val n = tabs.indexOf(c) + (if (vx < 0) 1 else -1)
+                if (n in tabs.indices) { select(tabs[n]); return true }
+                return false
+            }
+        })
+        urlField.setOnTouchListener { _, ev -> barGd.onTouchEvent(ev); false }
         warnBack.setOnClickListener { hideWarning() }
         warnGo.setOnClickListener {
             val h = hostOf(warnUrl)

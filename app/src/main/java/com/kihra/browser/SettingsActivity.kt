@@ -147,6 +147,8 @@ class SettingsActivity : AppCompatActivity() {
         }
         pxBtn(general, "Extensions (Extensions.exe)", CYAN) { startActivity(Intent(this, ExtensionsActivity::class.java)) }
         if (adv) {
+        pxBtn(general, "Backup settings and bookmarks to a file") { backupSave.launch("kweb-backup.json") }
+        pxBtn(general, "Restore from a backup file") { backupLoad.launch(arrayOf("application/json", "*/*")) }
         pxBtn(general, "Pull to refresh") {
             val opts = arrayOf("Off", "Top edge only (default)", "Anywhere on the page")
             AlertDialog.Builder(this).setTitle("Pull to refresh \u2661")
@@ -206,7 +208,7 @@ class SettingsActivity : AppCompatActivity() {
         pxBtn(themes, "Screen shader (CRT, VHS, Game Boy...)") {
             AlertDialog.Builder(this).setTitle("Pick a screen \u2661")
                 .setSingleChoiceItems(ScreenFx.NAMES.toTypedArray(), p.getInt("fx", 0).coerceIn(0, ScreenFx.NAMES.size - 1)) { dlg, which ->
-                    p.edit().putInt("fx", which).apply(); toast(ScreenFx.NAMES[which] + " (shows when you go back)"); dlg.dismiss()
+                    p.edit().putInt("fx", which).apply(); toast((if (which != 0) "Uses more battery. " else "") + ScreenFx.NAMES[which] + " (shows when you go back)"); dlg.dismiss()
                 }
                 .setNegativeButton("Cancel", null).show()
         }
@@ -355,10 +357,74 @@ class SettingsActivity : AppCompatActivity() {
             text = "K-web v$ver\nmade with \u2661 by Kihra\nVex \u00B7 Glitch \u00B7 Pixel \u00B7 Tempo"
             textSize = 15f; setTextColor(INK); setPadding(0, dp(6), 0, 0)
         })
+        pxBtn(about, "Report a problem (shares details)") { reportProblem() }
         pxBtn(about, "What's new in this version") {
             AlertDialog.Builder(this).setTitle("What's new \u2661").setMessage(Cfg.whatsNew(this).ifEmpty { "Nothing yet \u2661" })
                 .setPositiveButton("Yay", null).show()
         }
+    }
+
+    private val backupSave = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) doBackup(uri)
+    }
+    private val backupLoad = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) doRestore(uri)
+    }
+
+    /** Settings and bookmarks to a file you choose. Keys and passwords are never included. */
+    private fun doBackup(uri: android.net.Uri) {
+        try {
+            val o = org.json.JSONObject()
+            val pr = org.json.JSONObject()
+            for ((k, v) in p.all) {
+                if (k.startsWith("ai_key_") || k == "tabs") continue
+                when (v) {
+                    is Set<*> -> pr.put(k, org.json.JSONArray(v.map { it.toString() }))
+                    is Boolean, is Int, is Long, is Float, is String -> pr.put(k, v)
+                }
+            }
+            o.put("prefs", pr)
+            val bm = org.json.JSONArray()
+            for ((u, t) in Db(this).list("bookmarks")) bm.put(org.json.JSONObject().put("u", u).put("t", t))
+            o.put("bookmarks", bm)
+            contentResolver.openOutputStream(uri)?.use { it.write(o.toString(2).toByteArray()) }
+            toast("Backup saved \u2661")
+        } catch (e: Exception) { toast("Backup failed: " + (e.message ?: "unknown")) }
+    }
+
+    private fun doRestore(uri: android.net.Uri) {
+        try {
+            val txt = contentResolver.openInputStream(uri)!!.bufferedReader().use { it.readText() }
+            val o = org.json.JSONObject(txt)
+            val ed = p.edit()
+            val pr = o.optJSONObject("prefs")
+            if (pr != null) for (k in pr.keys()) {
+                if (k.startsWith("ai_key_") || k == "tabs") continue
+                val v = pr.get(k)
+                if (k == "kuu_fx" || k == "kuu_fy") { if (v is Number) ed.putFloat(k, v.toFloat()); continue }
+                when (v) {
+                    is Boolean -> ed.putBoolean(k, v)
+                    is Int -> ed.putInt(k, v)
+                    is Long -> ed.putLong(k, v)
+                    is Double -> ed.putFloat(k, v.toFloat())
+                    is String -> ed.putString(k, v)
+                    is org.json.JSONArray -> ed.putStringSet(k, (0 until v.length()).map { v.getString(it) }.toSet())
+                }
+            }
+            ed.apply()
+            val bm = o.optJSONArray("bookmarks")
+            if (bm != null) { val db = Db(this); for (i in 0 until bm.length()) { val b = bm.getJSONObject(i); db.addBookmark(b.getString("u"), b.optString("t", "")) } }
+            toast("Restored \u2661")
+            recreate()
+        } catch (e: Exception) { toast("That file didn't work: " + (e.message ?: "unknown")) }
+    }
+
+    private fun reportProblem() {
+        val ver = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "?" } catch (e: Exception) { "?" }
+        val crash = try { java.io.File(filesDir, "crash.txt").readText().takeLast(2500) } catch (e: Exception) { "(no crash report)" }
+        val text = "K-web v$ver (Android ${android.os.Build.VERSION.SDK_INT}, ${android.os.Build.MODEL})\nKuu AI: " + KuuAi.lastError.ifEmpty { "ok" } + "\n\n" + crash
+        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
+            .putExtra(Intent.EXTRA_SUBJECT, "K-web problem report").putExtra(Intent.EXTRA_TEXT, text), "Share details"))
     }
 
     // ---------- cute building blocks ----------

@@ -6,6 +6,8 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.os.PowerManager
 import android.view.SurfaceHolder
+import org.json.JSONArray
+import org.json.JSONObject
 
 /** Player.exe's engine with a play queue. Lives outside any screen, so playback continues until stopped. */
 object LocalPlayer : MediaHub.Remote {
@@ -26,6 +28,36 @@ object LocalPlayer : MediaHub.Remote {
         private set
     var playing = false
         private set
+    private val SPEEDS = floatArrayOf(0.75f, 1f, 1.25f, 1.5f, 2f)
+    private var speedIdx = 1
+    fun speedLabel(): String = (if (SPEEDS[speedIdx] % 1f == 0f) SPEEDS[speedIdx].toInt().toString() else SPEEDS[speedIdx].toString()) + "x"
+
+    fun cycleSpeed() {
+        speedIdx = (speedIdx + 1) % SPEEDS.size
+        applySpeed()
+    }
+
+    /** Only touched while playing: on some phones changing the speed of a paused player would start it. */
+    private fun applySpeed() {
+        val m = mp ?: return
+        if (!ready || !playing) return
+        try { m.playbackParams = m.playbackParams.setSpeed(SPEEDS[speedIdx]) } catch (e: Exception) { }
+    }
+
+    fun saveQueue(ctx: Context) {
+        val a = JSONArray()
+        for (i in queue) a.put(JSONObject().put("u", i.uri.toString()).put("n", i.name).put("t", i.type))
+        Cfg.prefs(ctx).edit().putString("player_queue", a.toString()).apply()
+    }
+
+    fun savedQueue(ctx: Context): List<Item> {
+        val txt = Cfg.prefs(ctx).getString("player_queue", null) ?: return emptyList()
+        return try {
+            val a = JSONArray(txt)
+            (0 until a.length()).map { val o = a.getJSONObject(it); Item(Uri.parse(o.getString("u")), o.getString("n"), o.optString("t", "audio/*")) }
+        } catch (e: Exception) { emptyList() }
+    }
+
     var videoW = 0
     var videoH = 0
     var onChange: (() -> Unit)? = null
@@ -104,6 +136,7 @@ object LocalPlayer : MediaHub.Remote {
                 ready = true
                 pl.start()
                 playing = true
+                applySpeed()
                 changed()
             }
             m.setOnVideoSizeChangedListener { _, w, h ->
@@ -142,6 +175,7 @@ object LocalPlayer : MediaHub.Remote {
         val m = mp ?: return
         if (!ready) return
         try { m.start(); playing = true } catch (e: Exception) { }
+        applySpeed()
         changed()
     }
 

@@ -1,5 +1,16 @@
 # K-web changelog (Tempo)
 
+## update26 - v1.25.0 (includes updates 24 and 25)
+- Declutterer: the menu is shorter. "Library" holds Bookmarks, History and Downloads; "Quick settings" holds the everyday switches; "This site" holds desktop mode, Kuu mute, clear site data and site permissions; "Recently closed" and "Close other tabs" sit under Tabs in More
+- UI/UX designer: swipe a tab card sideways to close it; swipe the address bar sideways to switch tabs; a play/pause button on tab cards that have media
+- Streamer gamer: Game mode in Quick settings (landscape, no pull-to-refresh, screen stays on); media sleep timer ("stop in 15/30/60 min") in Quick settings and Player.exe
+- Kuu keeper: reminders from chat ("remind me in 10 minutes to stretch"), games (rock paper scissors, guess the number), "ask about my clipboard" (explain, translate or summarize what you copied, needs her AI), low-battery heads-up
+- Player.exe: playback speed button, save and load a list
+- Web expert: backup and restore settings and bookmarks to a file (Settings > General > advanced; keys are never saved)
+- Normal user: "Report a problem" button shares version, device and the last crash; shorter "What's new"; shader picker warns about battery
+- Glitch: held back on purpose (need GeckoView calls I cannot test here): extension popups, reader view, tracking level and DNS-over-HTTPS, tab unloading, Kuu outfits (needs art), FPS counter, big MainActivity split
+- Tempo: version 1.25.0
+
 ## update25 - v1.24.0 (includes update24)
 - Pixel + UI/UX designer + Normal user: TAB CARDS. The tab grid now shows real tab cards: a header with the site's small icon, the title and the close X at the TOP RIGHT (like a computer tab), the page preview below. Hold a card to pin it. The old bottom buttons are gone
 - Kuu keeper: Kuu is much more interactive. She comments on the sites you open (video, music, games, shopping, code, social, news, search, AI...), and on the video or song you start (web pages and Player.exe). Scripted by default (private, on your phone); with AI and "Let Kuu see the title" on she writes her own comments

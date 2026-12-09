@@ -89,7 +89,7 @@ class PlayerActivity : AppCompatActivity() {
         setTextColor(INK)
         gravity = Gravity.CENTER
         background = box(PINK, BORDER)
-        layoutParams = LinearLayout.LayoutParams(dp(46), dp(42)).apply { marginEnd = dp(6) }
+        layoutParams = LinearLayout.LayoutParams(dp(40), dp(42)).apply { marginEnd = dp(4) }
         setOnClickListener { onClick() }
     }
 
@@ -159,6 +159,10 @@ class PlayerActivity : AppCompatActivity() {
         tv.setPadding(dp(6), 0, dp(4), 0)
         timeV = tv
         top.addView(tv)
+        val spd = button(LocalPlayer.speedLabel()) { }
+        spd.textSize = 13f
+        spd.setOnClickListener { LocalPlayer.cycleSpeed(); spd.text = LocalPlayer.speedLabel() }
+        top.addView(spd)
         bar.addView(top)
 
         val btns = LinearLayout(this)
@@ -174,6 +178,7 @@ class PlayerActivity : AppCompatActivity() {
         btns.addView(pb)
         btns.addView(button("\u23ED") { LocalPlayer.next(); update() })
         btns.addView(button("\u2630") { showQueue() })
+        btns.addView(button("\u23F2") { cycleSleep() })
         if (video) btns.addView(button("\u25A2") { enterPip() })
         btns.addView(button("\u25A0") { LocalPlayer.stop(); finish() })
         bar.addView(btns)
@@ -243,7 +248,27 @@ class PlayerActivity : AppCompatActivity() {
         AlertDialog.Builder(this).setTitle("Queue \u2661")
             .setItems(names.toTypedArray()) { _, i -> LocalPlayer.playAt(i); update() }
             .setPositiveButton("Add files") { _, _ -> picker.launch(arrayOf("audio/*", "video/*")) }
+            .setNeutralButton("List \u25BE") { _, _ -> listMenu() }
             .setNegativeButton("Close", null).show()
+    }
+
+    private fun listMenu() {
+        AlertDialog.Builder(this).setTitle("My list")
+            .setItems(arrayOf("Save this list", "Load my saved list")) { _, i ->
+                if (i == 0) { LocalPlayer.saveQueue(this); Pop.show(this, "List saved \u2661") }
+                else {
+                    val items = LocalPlayer.savedQueue(this)
+                    if (items.isEmpty()) Pop.show(this, "No saved list yet")
+                    else { LocalPlayer.enqueue(this, items); Pop.show(this, "Added " + items.size + " songs \u2661"); update() }
+                }
+            }.setNegativeButton("Close", null).show()
+    }
+
+    private fun cycleSleep() {
+        val m = MediaHub.sleepLeftMin()
+        val next = if (m == 0) 15 else if (m <= 15) 30 else if (m <= 30) 60 else 0
+        MediaHub.sleepIn(this, next)
+        Pop.show(this, if (next == 0) "Sleep timer off" else "Stopping in $next minutes \u2661")
     }
 
     private fun enterPip() {

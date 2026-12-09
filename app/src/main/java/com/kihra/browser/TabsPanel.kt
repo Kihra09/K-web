@@ -170,10 +170,21 @@ class TabsPanel(
             setTextColor(textColor)
             if (isCur) setTypeface(null, Typeface.BOLD)
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        if (t.media != null) header.addView(TextView(act).apply {
+            text = if (t.mediaPlaying) "\u275A\u275A" else "\u25B6"; textSize = 13f; setTextColor(textColor); gravity = Gravity.CENTER
+            setOnClickListener { if (t.mediaPlaying) t.media?.pause() else t.media?.play(); postDelayed({ refresh() }, 400) }
+        }, LinearLayout.LayoutParams(dp(36), dp(40)))
         header.addView(TextView(act).apply {
             text = "\u2715"; textSize = 17f; setTextColor(textColor); gravity = Gravity.CENTER
             setOnClickListener { onClose(t) }
         }, LinearLayout.LayoutParams(dp(42), dp(40)))
+        val gd = android.view.GestureDetector(act, object : android.view.GestureDetector.SimpleOnGestureListener() {
+            override fun onFling(e1: android.view.MotionEvent?, e2: android.view.MotionEvent, vx: Float, vy: Float): Boolean {
+                if (Math.abs(vx) > 1500f && Math.abs(vx) > Math.abs(vy) * 2) { onClose(t); return true }
+                return false
+            }
+        })
+        box.setOnTouchListener { _, ev -> gd.onTouchEvent(ev); false }
         box.addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)))
 
         val thumbFrame = FrameLayout(act).apply { setBackgroundColor(bar) }
