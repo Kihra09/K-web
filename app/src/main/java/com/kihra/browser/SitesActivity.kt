@@ -25,7 +25,7 @@ class SitesActivity : AppCompatActivity() {
     private lateinit var empty: TextView
 
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
-    private fun box(fill: Int, stroke: Int, w: Int = 3) = GradientDrawable().apply { setColor(fill); setStroke(dp(w), stroke) }
+    private fun box(fill: Int, stroke: Int, w: Int = 3) = BevelBox(fill, stroke, dp(w))
 
     private fun label(perm: String) = when (perm) {
         "geo" -> "Location"

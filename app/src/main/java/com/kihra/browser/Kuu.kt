@@ -69,7 +69,7 @@ class Kuu(
     private fun px(n: Int) = (n * act.resources.displayMetrics.density).toInt()
 
     private fun box(fill: Int, stroke: Int, w: Int = 2): GradientDrawable =
-        GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; setColor(fill); setStroke(px(w), stroke) }
+        BevelBox(fill, stroke, px(w))
 
     fun start() {
         title.setOnTouchListener(dragger(null))

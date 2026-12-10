@@ -54,7 +54,7 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
     private fun box(fill: Int, stroke: Int, w: Int = 2) =
-        GradientDrawable().apply { setColor(fill); setStroke(dp(w), stroke) }
+        BevelBox(fill, stroke, dp(w))
 
     private fun fmt(ms: Int): String {
         val s = ms / 1000

@@ -43,7 +43,7 @@ class TabsPanel(
 
     private fun dp(n: Int) = (n * act.resources.displayMetrics.density).toInt()
     private fun pixel(fill: Int, stroke: Int, w: Int = 2) =
-        GradientDrawable().apply { setColor(fill); setStroke(dp(w), stroke) }
+        BevelBox(fill, stroke, dp(w))
 
     fun isOpen() = panel.visibility == View.VISIBLE
 

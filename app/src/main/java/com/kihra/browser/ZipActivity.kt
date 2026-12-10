@@ -45,7 +45,7 @@ class ZipActivity : AppCompatActivity() {
     private val ui = Handler(Looper.getMainLooper())
 
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
-    private fun box(fill: Int, stroke: Int, w: Int = 2) = GradientDrawable().apply { setColor(fill); setStroke(dp(w), stroke) }
+    private fun box(fill: Int, stroke: Int, w: Int = 2) = BevelBox(fill, stroke, dp(w))
     private fun size(b: Long): String =
         if (b < 0) "" else if (b < 1024) "$b B" else if (b < 1048576) "%.0f KB".format(b / 1024.0) else "%.1f MB".format(b / 1048576.0)
 

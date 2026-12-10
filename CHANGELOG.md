@@ -1,5 +1,12 @@
 # K-web changelog (Tempo)
 
+## update28 - v1.27.0 (includes 24 to 27)
+- Look: boxes have classic raised 3D edges; the title bar is a purple-to-pink gradient with white text; pop-ups are little message boxes (title bar, icon, OK button); new "Classic 95" theme preset; "LIVE" badge in the title while stream mode is on
+- Start page: desktop icons (Library, Downloads, Recycle, Add-ons, Settings); a short "K-web 95" start screen with Kuu, a blocky loading bar and an original start-up jingle; an original error ding
+- No more taskbar: the START button and the open-tab chips at the bottom are gone. The clock and battery sit in the title bar, and a download button is always in the title bar (pink with a number while downloads run). Tabs live in the tab grid; "Tab closed" gets an Undo button in its pop-up
+- Icon: Kuu in a little window is the app icon (with a themed-icon version and a Kuu notification icon)
+- Tempo: version 1.27.0
+
 ## update27 - v1.26.0 (includes 24, 25, 26)
 - Declutterer: Settings is down to 5 cards (the Bookmarks card moved into General's advanced options); the "Show Kuu" switch moved into the Kuu card; the duplicate "Test Kuu's AI" button is gone (Test lives in AI.exe)
 - Normal user: a quick two-question welcome on the very first start (search engine, how chatty Kuu should be)

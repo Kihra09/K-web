@@ -44,7 +44,7 @@ class DownloadsActivity : AppCompatActivity() {
 
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
     private fun box(fill: Int, stroke: Int, w: Int = 3) =
-        GradientDrawable().apply { setColor(fill); setStroke(dp(w), stroke) }
+        BevelBox(fill, stroke, dp(w))
 
     private fun size(b: Long): String =
         if (b < 1024) "$b B" else if (b < 1048576) "%.0f KB".format(b / 1024.0) else if (b < 1073741824) "%.1f MB".format(b / 1048576.0) else "%.2f GB".format(b / 1073741824.0)

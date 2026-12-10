@@ -52,6 +52,7 @@ class SettingsActivity : AppCompatActivity() {
     private val presets = listOf(
         Preset("\u2661 Needy Pink", 0xFFE8D2F8.toInt(), 0xFF4B2BC4.toInt(), 0xFFFF7FD6.toInt(), 0xFFF4E6FC.toInt()),
         Preset("\u263E Midnight Stream", 0xFF1E1240.toInt(), 0xFFF3D9FF.toInt(), 0xFF7CF2E8.toInt(), 0xFF120A2A.toInt()),
+        Preset("\u25A3 Classic 95", 0xFFC0C0C0.toInt(), 0xFF000080.toInt(), 0xFF008080.toInt(), 0xFFDFDFDF.toInt()),
         Preset("\u273F Mint Soda", 0xFFCFF7F0.toInt(), 0xFF1F5C7A.toInt(), 0xFF38C9E8.toInt(), 0xFFE9FFFB.toInt()),
         Preset("\u2605 Yami Kawaii", 0xFF2A1030.toInt(), 0xFFFFB3E6.toInt(), 0xFFFF4FA8.toInt(), 0xFF1A0A1E.toInt()),
         Preset("\u266A Strawberry Milk", 0xFFFFD6E8.toInt(), 0xFF8A2D5F.toInt(), 0xFFFF6FA8.toInt(), 0xFFFFF0F6.toInt())
@@ -85,7 +86,7 @@ class SettingsActivity : AppCompatActivity() {
     private fun toast(s: String) = Pop.show(this, s)
 
     private fun box(fill: Int, stroke: Int, w: Int = 3): GradientDrawable =
-        GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; setColor(fill); setStroke(dp(w), stroke) }
+        BevelBox(fill, stroke, dp(w))
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)

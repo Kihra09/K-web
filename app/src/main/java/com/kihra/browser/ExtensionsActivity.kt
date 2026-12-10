@@ -45,7 +45,7 @@ class ExtensionsActivity : AppCompatActivity() {
     }
 
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
-    private fun box(fill: Int, stroke: Int, w: Int = 3) = GradientDrawable().apply { setColor(fill); setStroke(dp(w), stroke) }
+    private fun box(fill: Int, stroke: Int, w: Int = 3) = BevelBox(fill, stroke, dp(w))
     private val ctl: WebExtensionController get() = rt.webExtensionController
 
     override fun onCreate(b: Bundle?) {

@@ -36,7 +36,7 @@ class AiActivity : AppCompatActivity() {
 
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
     private fun box(fill: Int, stroke: Int, w: Int = 3) =
-        GradientDrawable().apply { setColor(fill); setStroke(dp(w), stroke) }
+        BevelBox(fill, stroke, dp(w))
 
     private fun hasKey(pr: KuuAi.Prov): Boolean = !SecureStore.get(this, "ai_key_" + pr.id).isNullOrBlank()
 

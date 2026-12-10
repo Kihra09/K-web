@@ -18,10 +18,14 @@ class Sfx(ctx: Context) {
     private val blipId = pool.load(ctx, R.raw.blip, 1)
     private val popId = pool.load(ctx, R.raw.pop, 1)
     private val chimeId = pool.load(ctx, R.raw.chime, 1)
+    private val startupId = pool.load(ctx, R.raw.startup, 1)
+    private val errorId = pool.load(ctx, R.raw.error, 1)
 
     private fun play(id: Int) { if (enabled) pool.play(id, 0.5f, 0.5f, 1, 0, 1f) }
     fun blip() = play(blipId)
     fun pop() = play(popId)
     fun chime() = play(chimeId)
+    fun startup() = play(startupId)
+    fun error() = play(errorId)
     fun release() = pool.release()
 }

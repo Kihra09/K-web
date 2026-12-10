@@ -19,7 +19,7 @@ class ReminderReceiver : BroadcastReceiver() {
         )
         nm.notify(
             (System.currentTimeMillis() % 100000).toInt() + 100,
-            Notification.Builder(ctx, "kuu_reminders").setSmallIcon(android.R.drawable.ic_popup_reminder)
+            Notification.Builder(ctx, "kuu_reminders").setSmallIcon(R.drawable.ic_notif)
                 .setContentTitle("Kuu \u2661").setContentText(text).setContentIntent(open).setAutoCancel(true).build()
         )
     }

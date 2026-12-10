@@ -154,6 +154,10 @@ class MainActivity : AppCompatActivity() {
     private val httpOk = mutableSetOf<String>()
     private var lastRemarkAt = 0L
     private var batteryWarned = false
+    private lateinit var winTray: TextView
+    private lateinit var winDl: TextView
+    private lateinit var deskIcons: View
+    private val dlTick = object : Runnable { override fun run() { updateDl(); handler.postDelayed(this, 3000) } }
     private var lastRemarkHost = ""
     private var lastMediaKey = ""
     private var lastMediaAt = 0L
@@ -403,6 +407,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         applyGame()
+        handler.post(dlTick)
         val nowMs = SystemClock.uptimeMillis()
         if (nowMs - lastPauseAt > 10 * 60_000L) { sessionStart = nowMs; nextBreakMin = 60L }
         refreshUi()
@@ -452,6 +457,7 @@ class MainActivity : AppCompatActivity() {
         val pins = JSONArray()
         pub.forEach { pins.put(it.pinned) }
         DownloadHub.listener = null
+        handler.removeCallbacks(dlTick)
         lastPauseAt = SystemClock.uptimeMillis()
         handler.removeCallbacks(clockTick)
         p.edit().putString("tabs", arr.toString()).putInt("tab_idx", pub.indexOf(cur).coerceAtLeast(0)).putInt("blocked", blocked).putString("tab_pins", pins.toString()).apply()
@@ -1254,6 +1260,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun introKuu() {
+        BootSplash.show(this)
+        sfx.startup()
         checkCrash()
         val ver = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
         val last = p.getString("last_ver", null)
@@ -1422,8 +1430,8 @@ class MainActivity : AppCompatActivity() {
         tbStart.setTextColor(ink); tbStart.background = pixelBox(0xFFFFD1F0.toInt(), ink, 2)
         tbClock.setTextColor(ink)
         tbUndo.setTextColor(ink); tbUndo.background = pixelBox(0xFFFFD1F0.toInt(), ink, 2)
-        winTitleBar.setBackgroundColor(barC)
-        winTitle.setTextColor(ink)
+        winTitleBar.background = Bevel.title(ink, barC)
+        winTitle.setTextColor(android.graphics.Color.WHITE)
         // small to look at, big to tap: the drawn box is inset inside a 46x40dp touch area
         for (b in listOf(winMin, winMax)) {
             b.setTextColor(ink)
@@ -1453,6 +1461,8 @@ class MainActivity : AppCompatActivity() {
             }
         })
         urlField.setOnTouchListener { _, ev -> barGd.onTouchEvent(ev); false }
+        buildTray()
+        buildDesktopIcons()
         warnBack.setOnClickListener { hideWarning() }
         warnGo.setOnClickListener {
             val h = hostOf(warnUrl)
@@ -1526,6 +1536,9 @@ class MainActivity : AppCompatActivity() {
         startTag.visibility = if (land) View.GONE else View.VISIBLE
         startLabel.textSize = if (land) 22f else 34f
         applyTheme(false)
+        updateTitle()
+        findViewById<View>(R.id.taskbar).visibility = View.GONE
+        if (::deskIcons.isInitialized) deskIcons.visibility = if (land) View.GONE else View.VISIBLE
     }
 
     private fun refreshTaskbar(force: Boolean) {
@@ -1595,9 +1608,91 @@ class MainActivity : AppCompatActivity() {
     private fun toggleStream() {
         val on = !stream()
         p.edit().putBoolean("stream_mode", on).apply()
-        refreshUrlText(); refreshUi(); refreshTaskbar(true); tabsPanel.refresh()
+        refreshUrlText(); refreshUi(); refreshTaskbar(true); tabsPanel.refresh(); updateTitle()
         Pop.show(this, if (on) "Stream mode ON: tab names and addresses are hidden" else "Stream mode off")
         kuu.say(Mood.SHIELD, if (on) "stream mode on! i'll keep your tabs secret~" else "stream mode off~")
+    }
+
+    // ---------- old-computer touches: title bar tray, download button, desktop icons ----------
+    fun playError() { sfx.error() }
+
+    private fun updateTitle() { winTitle.text = "\u2605 K-web.exe" + (if (stream()) "   \u25CF LIVE" else "") }
+
+    private fun updateTray() {
+        if (!::winTray.isInitialized) return
+        val i = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val lvl = i?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = i?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100) ?: 100
+        val bat = if (lvl >= 0 && scale > 0) (lvl * 100 / scale).toString() + "%  " else ""
+        winTray.text = bat + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date())
+    }
+
+    private fun updateDl() {
+        if (!::winDl.isInitialized) return
+        val n = DownloadHub.speed.size
+        winDl.text = if (n > 0) "\u2B07$n" else "\u2B07"
+        winDl.setBackgroundColor(if (n > 0) 0xFFFF5FBF.toInt() else 0)
+    }
+
+    /** Clock and battery, and a download button that is always in the title bar (turns pink while downloading). */
+    private fun buildTray() {
+        val tray = TextView(this)
+        tray.textSize = 12f
+        tray.setTextColor(android.graphics.Color.WHITE)
+        tray.gravity = Gravity.CENTER
+        tray.setPadding(px(6), 0, px(6), 0)
+        val dl = TextView(this)
+        dl.text = "\u2B07"
+        dl.textSize = 17f
+        dl.setTextColor(android.graphics.Color.WHITE)
+        dl.gravity = Gravity.CENTER
+        dl.setOnClickListener { startActivity(Intent(this, DownloadsActivity::class.java)) }
+        val at = winTitleBar.indexOfChild(winMin)
+        winTitleBar.addView(tray, at, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
+        winTitleBar.addView(dl, at + 1, LinearLayout.LayoutParams(px(40), LinearLayout.LayoutParams.MATCH_PARENT))
+        winTray = tray
+        winDl = dl
+        updateTray()
+    }
+
+    /** Desktop icons on the home page. */
+    private fun buildDesktopIcons() {
+        val dial = findViewById<View>(R.id.startDial)
+        val parent = dial.parent as? LinearLayout ?: return
+        val ink = p.getInt("c_text", Cfg.D_TEXT)
+        val bg = p.getInt("c_bg", Cfg.D_BG)
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.setPadding(0, px(6), 0, px(6))
+        val icons = listOf(
+            Triple("\u2605", "Library") { v: View -> showMenu(v, false, true) },
+            Triple("\u2B07", "Downloads") { _: View -> startActivity(Intent(this, DownloadsActivity::class.java)) },
+            Triple("\u267B", "Recycle") { _: View -> showRecentlyClosed() },
+            Triple("\u271A", "Add-ons") { _: View -> startActivity(Intent(this, ExtensionsActivity::class.java)) },
+            Triple("\u2699", "Settings") { _: View -> startActivity(Intent(this, SettingsActivity::class.java)) }
+        )
+        for ((glyph, label, go) in icons) {
+            val col = LinearLayout(this)
+            col.orientation = LinearLayout.VERTICAL
+            col.gravity = Gravity.CENTER_HORIZONTAL
+            val g = TextView(this)
+            g.text = glyph
+            g.textSize = 24f
+            g.gravity = Gravity.CENTER
+            g.setTextColor(ink)
+            g.background = BevelBox(bg, ink, px(2))
+            col.addView(g, LinearLayout.LayoutParams(px(50), px(44)))
+            val l = TextView(this)
+            l.text = label
+            l.textSize = 11f
+            l.gravity = Gravity.CENTER
+            l.setTextColor(ink)
+            col.addView(l, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            col.setOnClickListener { go(col) }
+            row.addView(col, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        parent.addView(row, parent.indexOfChild(dial))
+        deskIcons = row
     }
 
     private fun isLand() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -1667,9 +1762,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showUndo(r: ClosedTab) {
         undoTab = r
-        tbUndo.visibility = View.VISIBLE
-        handler.removeCallbacks(undoHide)
-        handler.postDelayed(undoHide, 6000)
+        Pop.show(this, "Tab closed", { undoClose() })
     }
 
     private fun hideUndo() {
@@ -1694,6 +1787,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateClock() {
+        updateTray()
         tbClock.text = "\u2661 " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date())
     }
 
@@ -1853,7 +1947,7 @@ class MainActivity : AppCompatActivity() {
     private fun px(dp: Int) = (dp * resources.displayMetrics.density).toInt()
 
     private fun pixelBox(fill: Int, stroke: Int, w: Int = 3): GradientDrawable =
-        GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; setColor(fill); setStroke(px(w), stroke) }
+        BevelBox(fill, stroke, px(w))
 
     private fun windowBg(fill: Int, border: Int, shadow: Int): LayerDrawable {
         val d = px(5)
