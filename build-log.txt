@@ -1,0 +1,113 @@
+=== K-web build log ===
+run #29  commit aec4f8b  2026-12-11 01:12:41 UTC
+result: success
+--- STEPS ---
+1. Set up job: success
+2. Run actions/checkout@v4: success
+3. Run actions/setup-java@v4: success
+4. Pixel QA (static checks): success
+5. Install Gradle 8.11.1: success
+6. Accept Android SDK licenses: success
+7. Resolve GeckoView version: success
+8. Bundle uBlock Origin (ad blocker): success
+9. Bundle changelog (What's new screen): success
+10. Ensure signing key: success
+11. Pixel - quarantine foreign sources: success
+12. Build: running
+13. Glitch - write build log: running
+14. Glitch - publish log to build-log branch: running
+15. Upload build log (download this if it fails): running
+16. Publish GitHub Release: running
+17. Run actions/upload-artifact@v4: running
+33. Post Run actions/setup-java@v4: running
+34. Post Run actions/checkout@v4: running
+--- TOOLS ---
+gradle 8.11.1 installed
+ANDROID_HOME=/usr/local/lib/android/sdk
+Accept? (y/N): All SDK package licenses accepted
+
+--- VERSIONS ---
+java: openjdk version "17.0.21.1" 2026-11-17
+gradle: Gradle 8.11.1
+agp: com.android.application") version "8.9.1"
+compileSdk: compileSdk = 36
+--- GeckoView ---
+GeckoView: 162.0.20261204170453
+--- uBlock ---
+uBlock bundled: 31 entries
+--- Pixel QA ---
+Pixel QA: 238 checks, 0 problems
+  all clear
+--- CLEANED (foreign files removed before build) ---
+removed 0 foreign source files
+--- REPO (tracked files by folder) ---
+     80 app/src/main
+      1 tools/qa.py/
+      1 tools/doctor.py/
+      1 settings.gradle.kts//
+      1 gradle.properties//
+      1 build.gradle.kts//
+      1 app/kihra.jks/
+      1 app/build.gradle.kts/
+      1 README.md//
+      1 CHANGELOG.md//
+      1 .gitignore//
+      1 .github/workflows/build.yml
+build.yml
+--- DIAGNOSIS (doctor) ---
+kotlin errors: 0 total, 0 in K-web files
+BUILD SUCCESSFUL
+--- WHAT WENT WRONG ---
+--- KOTLIN ERRORS ---
+errors by file:
+--- FIRST CAUSES ---
+--- LAST TASKS ---
+> Task :app:compileReleaseArtProfile
+> Task :app:mergeReleaseJavaResource
+> Task :app:lintVitalAnalyzeRelease
+> Task :app:lintVitalReportRelease
+> Task :app:lintVitalRelease
+> Task :app:packageRelease
+> Task :app:createReleaseApkListingFileRedirect
+> Task :app:assembleRelease
+--- LAST 40 LINES ---
+w: file:///home/runner/work/K-web/K-web/app/src/main/java/com/kihra/browser/ExtensionsActivity.kt:102:13 Expression is unused.
+w: file:///home/runner/work/K-web/K-web/app/src/main/java/com/kihra/browser/ExtensionsActivity.kt:103:19 Expression is unused.
+w: file:///home/runner/work/K-web/K-web/app/src/main/java/com/kihra/browser/ExtensionsActivity.kt:118:84 Elvis operator (?:) always returns the left operand of non-nullable type 'String'.
+w: file:///home/runner/work/K-web/K-web/app/src/main/java/com/kihra/browser/ExtensionsActivity.kt:132:40 Expression is unused.
+w: file:///home/runner/work/K-web/K-web/app/src/main/java/com/kihra/browser/ExtensionsActivity.kt:132:68 Expression is unused.
+w: file:///home/runner/work/K-web/K-web/app/src/main/java/com/kihra/browser/ExtensionsActivity.kt:135:103 Expression is unused.
+w: file:///home/runner/work/K-web/K-web/app/src/main/java/com/kihra/browser/ExtensionsActivity.kt:135:131 Expression is unused.
+w: file:///home/runner/work/K-web/K-web/app/src/main/java/com/kihra/browser/ExtensionsActivity.kt:142:107 Expression is unused.
+w: file:///home/runner/work/K-web/K-web/app/src/main/java/com/kihra/browser/ExtensionsActivity.kt:142:135 Expression is unused.
+w: file:///home/runner/work/K-web/K-web/app/src/main/java/com/kihra/browser/ExtensionsActivity.kt:200:13 Expression is unused.
+w: file:///home/runner/work/K-web/K-web/app/src/main/java/com/kihra/browser/ExtensionsActivity.kt:204:13 Expression is unused.
+w: file:///home/runner/work/K-web/K-web/app/src/main/java/com/kihra/browser/GeckoHolder.kt:43:21 Expression is unused.
+w: file:///home/runner/work/K-web/K-web/app/src/main/java/com/kihra/browser/GeckoHolder.kt:45:68 Expression is unused.
+w: file:///home/runner/work/K-web/K-web/app/src/main/java/com/kihra/browser/MainActivity.kt:558:13 Expression is unused.
+w: file:///home/runner/work/K-web/K-web/app/src/main/java/com/kihra/browser/MainActivity.kt:559:19 Expression is unused.
+w: file:///home/runner/work/K-web/K-web/app/src/main/java/com/kihra/browser/MainActivity.kt:1872:17 Expression is unused.
+w: file:///home/runner/work/K-web/K-web/app/src/main/java/com/kihra/browser/MainActivity.kt:1873:49 Expression is unused.
+w: file:///home/runner/work/K-web/K-web/app/src/main/java/com/kihra/browser/MainActivity.kt:1903:13 Expression is unused.
+w: file:///home/runner/work/K-web/K-web/app/src/main/java/com/kihra/browser/MainActivity.kt:1904:70 Expression is unused.
+w: file:///home/runner/work/K-web/K-web/app/src/main/java/com/kihra/browser/MainActivity.kt:1998:16 'var statusBarColor: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/K-web/K-web/app/src/main/java/com/kihra/browser/MainActivity.kt:1999:16 'var navigationBarColor: Int' is deprecated. Deprecated in Java.
+
+> Task :app:compileReleaseJavaWithJavac NO-SOURCE
+> Task :app:dexBuilderRelease
+> Task :app:mergeReleaseGlobalSynthetics
+> Task :app:generateReleaseLintVitalReportModel
+> Task :app:mergeDexRelease
+> Task :app:processReleaseJavaRes
+> Task :app:compileReleaseArtProfile
+> Task :app:mergeReleaseJavaResource
+> Task :app:lintVitalAnalyzeRelease
+> Task :app:lintVitalReportRelease
+> Task :app:lintVitalRelease
+> Task :app:packageRelease
+> Task :app:createReleaseApkListingFileRedirect
+> Task :app:assembleRelease
+[Incubating] Problems report is available at: file:///home/runner/work/K-web/K-web/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 2m 55s
+47 actionable tasks: 47 executed
